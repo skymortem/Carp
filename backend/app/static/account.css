@@ -1,0 +1,113 @@
+.account { padding-block: 42px 64px }
+.account .card { padding: clamp(18px,2vw,26px); min-width: 0 }
+.account p, .freshness { color: var(--muted); font-size: 14px; margin-top: 6px }
+.account h2 { font-size: 20px }
+.account h2 small { margin-left: 6px; color: var(--subtle); font-size: 13px; font-weight: 500; letter-spacing: 0 }
+.account .danger { color: var(--red) }
+.account .good { color: var(--green) }
+.account .warn { color: var(--amber) }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 26px }
+.freshness { display: flex; align-items: center; gap: 7px; font-size: 13px }
+.freshness::before { content: ''; width: 8px; height: 8px; background: var(--subtle); border-radius: 50% }
+.freshness.ok::before { background: var(--green); box-shadow: 0 0 0 4px #41deae15 }
+.freshness.late::before { background: var(--amber) }
+.freshness.stale::before { background: var(--red) }
+.account .notice { margin-bottom: 20px; background: #ff808010; padding: 18px; border-radius: 14px; color: #ffc1bf }
+.account .empty { margin-top: 24px; padding: clamp(24px,6vw,72px) 20px; text-align: center; background: radial-gradient(ellipse at 50% 0%, #142948, var(--surface) 80%) }
+.empty h2 { margin: 20px 0 10px }
+.empty p { max-width: 460px; margin-inline: auto; line-height: 1.65 }
+.empty a { margin-top: 22px }
+
+/* Показания и диагностика */
+.metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px }
+.metrics .card { padding: clamp(16px,1.7vw,22px) }
+.metrics h2,.metrics h3 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; color: #bbc8da; letter-spacing: -.015em }
+.metrics .icon { color: var(--blue) }
+.metrics strong { display: block; margin-top: 14px; font-size: clamp(21px,2.1vw,28px); letter-spacing: -.035em; font-weight: 750 }
+.metrics:not(.diagnostics) .card:first-child { background: linear-gradient(115deg,#183568,#112447); border-color: #315696 }
+.metrics:not(.diagnostics) .card:nth-child(2) svg { color: var(--green) }
+.metrics:not(.diagnostics) .card:nth-child(3) svg { color: var(--amber) }
+.metrics:not(.diagnostics) .card:nth-child(4) svg { color: #b296ff }
+.account .section-title { margin: 30px 0 16px }
+.diagnostics h3 { margin-bottom: 15px }
+.diagnostics strong,.diagnostics summary { font-size: 20px; letter-spacing: -.025em; font-weight: 700 }
+.diagnostics p { font-size: 13px; margin-top: 4px }
+.diagnostics .temp { display: flex; justify-content: space-between; gap: 4px }
+.temp b { color: var(--text) }
+.diagnostics summary { list-style: none }
+.diagnostics details[open] .icon { transform: rotate(180deg) }
+.overview { display: grid; gap: 18px; margin-top: 24px }
+.overview { grid-template-columns: 1fr 1.45fr }
+.metrics .source { font-size: 12px }
+.reports { display: grid; gap: 20px; grid-template-columns: repeat(2,minmax(0,1fr)) }
+.reports section:first-child { grid-column: 1/-1 }
+.plot { height: 265px; margin-top: 22px }
+.plot canvas { max-width: 100% }
+.upcoming > div { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px }
+.upcoming p { margin-top: 4px; font-size: 13px }
+.upcoming a,.fills > a { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 16px }
+.records { margin-top: 22px }
+.table-wrap { overflow: auto; margin-top: 14px }
+table { border-collapse: collapse; width: 100%; font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
+th,td { padding: 12px 12px 12px 0 }
+th { color: var(--muted); font-weight: 600 }
+td { border-top: 1px solid var(--line) }
+th:first-child,td:first-child { text-align: left }
+th:last-child,td:last-child { padding-right: 0 }
+tbody tr:hover { background: #ffffff04 }
+
+/* Формы и план обслуживания */
+.fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-block: 22px }
+.fields .wide { grid-column: 1/-1 }
+.fields label { display: block; font-size: 14px; min-width: 0 }
+.fields label span { font-weight: 500; color: var(--muted) }
+.fields .input { margin-top: 6px; font-weight: 500 }
+.settings,.console { max-width: 720px; margin: auto }
+.settings .card,.console .card { margin-top: 24px }
+.settings .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.settings .btn-primary { margin-top: 18px }
+.settings p:empty,dialog p:empty { display: none }
+.console { max-width: 940px }
+.console .fields { grid-template-columns: 1fr 3fr; margin-top: 0 }
+.console textarea,pre { font: 14px/1.5 ui-monospace, monospace }
+.console pre { margin-top: 16px; padding: 16px; background: var(--bg); border-radius: 10px; overflow-x: auto }
+.console .actions { margin-top: 18px; gap: 10px }
+.console .btn-secondary { font-size: 13px; padding: 8px 14px; min-height: 40px }
+dialog { width: min(94%,660px); max-height: 90dvh; color: inherit; margin: auto }
+dialog::backdrop { background: #03060bcc; backdrop-filter: blur(4px) }
+body:has(dialog[open]) { overflow: hidden }
+.checklist { max-height: 180px; overflow-y: auto; margin-top: 16px }
+.checklist label { display: flex; align-items: center; gap: 10px; padding-block: 8px; cursor: pointer; font-size: 14px }
+.checklist input { accent-color: var(--blue); width: 18px; height: 18px }
+.operation { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) auto; align-items: center; gap: 16px; margin-top: 14px }
+.operation .remaining { font-size: 14px }
+.tools { grid-column: 3; display: flex }
+.tools button { color: var(--muted); width: 42px; height: 42px; border-radius: 10px }
+.tools button:hover { background: var(--line) }
+@media (max-width: 940px) {
+    .metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    .overview,.reports { grid-template-columns: minmax(0,1fr) }
+}
+@media (max-width: 640px) {
+    .account { padding-block: 26px 40px }
+    .account .page-head { margin-bottom: 20px }
+    .account .actions { gap: 8px }
+    .account .actions button { padding: 10px 12px; font-size: 13px; gap: 6px }
+    .metrics { gap: 10px }
+    .metrics .card { border-radius: 14px; padding: 16px 13px }
+    .metrics h2,.metrics h3 { font-size: 13px; gap: 6px }
+    .metrics .icon { width: 17px; height: 17px }
+    .metrics strong { font-size: 19px }
+    .diagnostics strong,.diagnostics summary { font-size: 16px }
+    .diagnostics p { font-size: 12px }
+    .account .fields { grid-template-columns: minmax(0,1fr) }
+    .input { font-size: 16px }
+    .operation { grid-template-columns: 1fr auto; gap: 10px }
+    .tools { grid-column: 2; grid-row: 1; align-self: start; margin: -10px -8px 0 0 }
+    .operation .remaining { grid-column: 1/-1 }
+    .records small { display: block; margin: 6px 0 0 }
+}
+@media (max-width: 374px) {
+    .metrics strong { font-size: 16px }
+    .diagnostics { grid-template-columns: minmax(0,1fr) }
+}

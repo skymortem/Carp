@@ -1,0 +1,14 @@
+{% macro icon(name, size=20) -%}
+<svg class="icon" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="/static/icons/ui.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand() -%}
+<a href="/" class="brand" aria-label="Carp — главная">
+    <svg aria-hidden="true" width="42" height="36" viewBox="0 0 42 36" fill="none">
+        <path d="M5 30a18 18 0 0 1 24-25" stroke="#408AFF" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M37 30a18 18 0 0 0 1-15" stroke="#408AFF" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M37 4 24 23a4.6 4.6 0 1 1-6-6Z" fill="#70B6FF"/>
+    </svg>
+    Carp
+</a>
+{%- endmacro %}

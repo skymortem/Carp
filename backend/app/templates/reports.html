@@ -1,53 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Отчёты — Carp{% endblock %}
+{% block head %}
+{% if car %}<script defer src="/static/vendor/chart-4.4.7.umd.js"></script>{% endif %}
+{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-baseline justify-between gap-2 mb-6">
-    <h1 class="text-2xl font-bold">
-        📊 Отчёты
-        {% if car and car.name %}<span class="text-lg text-slate-400 ml-2 font-normal">{{ car.name }}</span>{% endif %}
-    </h1>
-    <a href="/dashboard" class="text-sm text-blue-400 hover:text-blue-300">← К дашборду</a>
+<div class="page-head">
+    <div>
+        <h1>Отчёты</h1>
+        {% if car and car.name %}<p>{{ car.name }}</p>{% endif %}
+    </div>
+    <a href="/dashboard">К дашборду {{ icon('arrow-right',16) }}</a>
 </div>
-
 {% if not car %}
-<div class="card p-8 text-center">
-    <div class="text-4xl mb-3">📡</div>
-    <h2 class="text-xl font-bold mb-2">Данных пока нет</h2>
-    <p class="text-slate-400 mb-4">Подключи StarLine — история появится после первого сбора.</p>
-    <a href="/setup" class="btn-primary">Настроить</a>
-</div>
+{% include "connect.html" %}
 {% else %}
-
-<div class="grid gap-6">
-    <div class="card p-6">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <h3 class="font-bold">📈 Пробег по месяцам</h3>
-            <span class="text-xs text-slate-500" id="mileageInfo">загрузка…</span>
-        </div>
-        <canvas id="mileageChart" height="110"></canvas>
-    </div>
-
-    <div class="card p-6">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <h3 class="font-bold">⛽ Расходы на топливо по месяцам</h3>
-            <span class="text-xs text-slate-500" id="fuelInfo">загрузка…</span>
-        </div>
-        <canvas id="fuelCostChart" height="110"></canvas>
-        <p class="text-xs text-slate-500 mt-3">
-            Сумма стоимостей заправок за месяц. Заправки без указанной цены в расчёт не входят.
-        </p>
-    </div>
-
-    <div class="card p-6">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <h3 class="font-bold">💰 Цена топлива</h3>
-            <span class="text-xs text-slate-500" id="priceInfo">загрузка…</span>
-        </div>
-        <canvas id="priceChart" height="110"></canvas>
-        <p class="text-xs text-slate-500 mt-3">
-            Цена литра по каждой заправке за последний год — видно, как она росла.
-        </p>
-    </div>
+<div class="reports">
+    {% for heading, info, chart in [
+        ('Пробег по месяцам', 'mileageInfo', 'mileageChart'),
+        ('Расходы на топливо по месяцам', 'fuelInfo', 'fuelCostChart'),
+        ('Цена топлива', 'priceInfo', 'priceChart')
+    ] %}
+    <section class="card">
+        <h2>{{ heading }}</h2>
+        <p id="{{ info }}">Загрузка…</p>
+        <div class="plot" hidden><canvas id="{{ chart }}" role="img" aria-label="{{ heading }}"></canvas></div>
+        {% if chart == 'fuelCostChart' %}<p>В расчёт входят только заправки с указанной ценой.</p>{% endif %}
+        {% if chart == 'priceChart' %}<p>Цена литра по каждой заправке за последний год.</p>{% endif %}
+    </section>
+    {% endfor %}
 </div>
 {% endif %}
 {% endblock %}
@@ -56,13 +36,13 @@
 <script>
     const MONTH_NAMES = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
     const CHART_COLORS = {
-        accent: 'rgba(79,140,255,0.75)',
+        accent: '#478bff',
         accentLine: '#4f8cff',
         green: 'rgba(111,211,154,0.75)',
         greenLine: '#6fd39a',
         amberLine: '#e8b34b',
-        tick: '#6f7a88',
-        legend: '#8b94a3',
+        tick: '#9eacc2',
+        legend: '#b7c8de',
         grid: 'rgba(255,255,255,0.06)',
         gridSoft: 'rgba(255,255,255,0.04)',
     };
@@ -72,9 +52,17 @@
         return MONTH_NAMES[parseInt(month, 10) - 1] + ' ' + year;
     }
 
+    function showChart(id, config) {
+        const canvas = document.getElementById(id);
+        canvas.parentElement.hidden = false;
+        new Chart(canvas, config);
+    }
+
     function baseOptions(unit) {
         return {
             responsive: true,
+            maintainAspectRatio: false,
+            animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 400 },
             plugins: {
                 legend: { labels: { color: CHART_COLORS.legend } },
                 tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + ctx.parsed.y + ' ' + unit } },
@@ -124,7 +112,7 @@
         info.textContent = 'история: ' + points[0].d + ' … ' + points[points.length - 1].d +
             ' (' + points.length + ' дн с данными)';
 
-        new Chart(document.getElementById('mileageChart'), {
+        showChart('mileageChart', {
             type: 'bar',
             data: {
                 labels: keys.map(monthLabel),
@@ -134,7 +122,7 @@
                     backgroundColor: CHART_COLORS.accent,
                     borderColor: CHART_COLORS.accentLine,
                     borderWidth: 1,
-                    borderRadius: 4,
+                    borderRadius: 6,
                     maxBarThickness: 56,
                 }],
             },
@@ -151,14 +139,14 @@
             payload = await getJson('/api/reports/fuel?days=365');
         } catch (e) {
             costInfo.textContent = 'не удалось загрузить заправки';
-            priceInfo.textContent = '';
+            priceInfo.textContent = costInfo.textContent;
             return;
         }
 
         const months = payload.months || [];
         if (!months.length) {
             costInfo.textContent = 'заправок с ценой пока нет';
-            priceInfo.textContent = '';
+            priceInfo.textContent = costInfo.textContent;
             return;
         }
 
@@ -166,7 +154,7 @@
         costInfo.textContent = 'всего ' + totals.cost.toFixed(2) + ' ₽ за ' +
             totals.litres.toFixed(1) + ' л';
 
-        new Chart(document.getElementById('fuelCostChart'), {
+        showChart('fuelCostChart', {
             type: 'bar',
             data: {
                 labels: months.map((item) => monthLabel(item.m)),
@@ -176,7 +164,7 @@
                     backgroundColor: CHART_COLORS.green,
                     borderColor: CHART_COLORS.greenLine,
                     borderWidth: 1,
-                    borderRadius: 4,
+                    borderRadius: 6,
                     maxBarThickness: 56,
                 }],
             },
@@ -206,7 +194,7 @@
         priceInfo.textContent = first.price.toFixed(2) + ' → ' + last.price.toFixed(2) + ' ₽' +
             ' (' + (change >= 0 ? '+' : '') + change.toFixed(1) + '% за год)';
 
-        new Chart(document.getElementById('priceChart'), {
+        showChart('priceChart', {
             type: 'line',
             data: {
                 labels: prices.map((item) => item.d ? item.d.slice(0, 10) : ''),

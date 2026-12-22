@@ -9,7 +9,7 @@
  * и на общем устройстве они не должны оставаться в кеше после выхода.
  */
 
-const CACHE = 'carp-static-v1';
+const CACHE = 'carp-static-v2';
 const PRECACHE = [
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
@@ -29,7 +29,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('carp-static-') && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // CDN (Tailwind, Alpine, Chart.js) не трогаем — пусть кеширует браузер.
+  // Только ресурсы нашего сервера.
   if (url.origin !== self.location.origin) return;
 
   // Статика — из кеша, с обновлением в фоне.

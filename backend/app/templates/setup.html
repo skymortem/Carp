@@ -1,90 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Настройки StarLine — Carp{% endblock %}
 {% block content %}
-<div x-data="setup()" class="max-w-lg mx-auto mt-10">
-    <h2 class="text-2xl font-bold mb-6">📡 Подключение StarLine</h2>
-
-    <div class="card p-6 mb-6">
-        <p class="text-sm text-slate-400 mb-4">
-            Введи данные от личного кабинета разработчика StarLine
-            (<a href="https://my.starline.ru" class="text-blue-400" target="_blank">my.starline.ru</a>,
-            раздел «Разработчикам»).
-        </p>
-
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">App ID</label>
-            <input type="text" x-model="appId" class="input" placeholder="Например: 12345">
+<div x-data="setup()" class="settings">
+    <h1>Подключение StarLine</h1>
+    <form class="card" @submit.prevent="connect()">
+        <h2>Приложение</h2>
+        <p>Получите ключи в разделе «Разработчикам» в личном кабинете <a href="https://my.starline.ru" target="_blank" rel="noopener noreferrer">my.starline.ru</a>.</p>
+        <div class="fields">
+            <label>App ID<input required x-model="appId" class="input" placeholder="12345"></label>
+            <label>App Secret<input type="password" required x-model="appSecret" class="input" placeholder="Секрет приложения" autocomplete="off"></label>
         </div>
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">App Secret</label>
-            <input type="password" x-model="appSecret" class="input" placeholder="Секрет приложения">
-        </div>
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">Логин StarLine Online</label>
-            <input type="text" x-model="login" class="input" placeholder="Твой email/логин">
-        </div>
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">Пароль StarLine Online</label>
-            <input type="password" x-model="password" class="input" placeholder="Пароль">
-        </div>
-
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">
-                Device ID <span class="text-slate-500">(необязательно — если автоопределение не сработало)</span>
+        <h2>Аккаунт StarLine Online</h2>
+        <div class="fields">
+            <label>Логин<input required x-model="login" class="input" placeholder="Почта или логин" autocomplete="username"></label>
+            <label>Пароль<input required type="password" x-model="password" class="input" autocomplete="current-password"></label>
+            <label class="wide">Device ID <span>· Если автомобиль не определился автоматически</span>
+                <input x-model="deviceId" class="input" placeholder="Необязательно">
             </label>
-            <input type="text" x-model="deviceId" class="input" placeholder="Например: AB1234CD5678EF90">
         </div>
-
-        <p class="text-sm text-slate-400 mb-4">После подключения настройки сохраняются на сервере и используются для автоматического сбора.</p>
-        <button @click="connect()" :disabled="loading" class="btn-primary w-full"
-                x-text="loading ? 'Подключаюсь...' : '🔗 Подключить'">
-        </button>
-
-        <div class="mt-4 text-sm" x-text="message" :class="error ? 'text-red-400' : 'text-green-400'"></div>
+        <p>Carp сохранит данные на вашем сервере для автоматического сбора показаний.</p>
+        <button :disabled="loading" class="btn-primary" x-text="loading ? 'Подключение…' : 'Подключить StarLine'"></button>
+        <p role="status" x-text="message" :class="error ? 'danger' : 'good'"></p>
+    </form>
+    <div class="card" x-cloak x-show="result">
+        <h2 x-text="result?.device_name"></h2>
+        <p>Пробег · <b x-text="result?.mileage_km != null ? result.mileage_km + ' км' : '—'"></b></p>
+        <p>Топливо · <b x-text="result?.fuel_litres != null ? result.fuel_litres + ' л' : '—'"></b></p>
+        <a href="/dashboard" class="btn-primary">К дашборду {{ icon('arrow-right',18) }}</a>
     </div>
-
-    <div class="card p-6 mb-6" x-show="result">
-        <h3 class="font-bold mb-2">✅ Подключено!</h3>
-        <div class="text-sm space-y-1">
-            <p>Устройство: <span class="text-blue-400" x-text="result?.device_name"></span></p>
-            <p>Пробег: <span class="text-green-400" x-text="result?.mileage_km + ' км'"></span></p>
-            <p>Топливо: <span class="text-green-400" x-text="result?.fuel_litres + ' л'"></span></p>
+    <form class="card" id="telegram" @submit.prevent="saveTelegram()">
+        <h2>Telegram-бот</h2>
+        <p>После заправки бот спросит цену за литр и сохранит стоимость. Создайте бота в
+            <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a> командой /newbot.
+            Сохраните токен, напишите своему боту и укажите полученный Chat ID.</p>
+        <div class="fields">
+            <label>Токен бота<input type="password" x-model="botToken" class="input" autocomplete="off" maxlength="200"
+                :placeholder="telegram.bot_token_set ? 'Токен сохранён' : '123456789:AA…'"></label>
+            <label>Chat ID владельца<input x-model="chatId" class="input" maxlength="64"
+                :placeholder="telegram.chat_id || '123456789'"></label>
         </div>
-        <a href="/dashboard" class="btn-primary mt-4 inline-block">К дашборду →</a>
-    </div>
-
-    <div class="card p-6">
-        <h3 class="font-bold mb-2">🤖 Telegram-бот</h3>
-        <p class="text-sm text-slate-400 mb-4">
-            Бот спрашивает цену литра после каждой обнаруженной заправки и сохраняет
-            цену и стоимость. Токен выдаёт
-            <a href="https://t.me/BotFather" class="text-blue-400" target="_blank">@BotFather</a>
-            (<code class="text-xs">/newbot</code>). После создания напиши своему боту любое
-            сообщение — он ответит твоим chat_id, его и вставь ниже.
-        </p>
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">Токен бота</label>
-            <input type="password" x-model="botToken" class="input"
-                   placeholder="123456789:AA..." autocomplete="off">
-            <p class="text-xs text-slate-500 mt-1" x-show="telegram.bot_token_set">
-                Токен уже сохранён — оставь поле пустым, чтобы не менять.
-            </p>
+        <div class="actions">
+            <button :disabled="telegramLoading" class="btn-primary">Сохранить</button>
+            <button type="button" @click="testTelegram()" :disabled="telegramLoading" class="btn-secondary">Проверить</button>
         </div>
-        <div class="mb-4">
-            <label class="block text-sm text-slate-400 mb-1">Chat ID владельца</label>
-            <input type="text" x-model="chatId" class="input" placeholder="Например: 123456789">
-        </div>
-        <div class="flex gap-2">
-            <button @click="saveTelegram()" :disabled="telegramLoading" class="btn-primary flex-1"
-                    x-text="telegramLoading ? 'Сохраняю...' : '💾 Сохранить'"></button>
-            <button @click="testTelegram()" :disabled="telegramLoading" class="btn-secondary flex-1"
-                    x-text="telegramLoading ? '...' : '📨 Проверить'"></button>
-        </div>
-        <div class="mt-3 text-sm" x-text="telegramMessage"
-             :class="telegramError ? 'text-red-400' : 'text-green-400'"></div>
-    </div>
+        <p role="status" x-text="telegramMessage" :class="telegramError ? 'danger' : 'good'"></p>
+    </form>
 </div>
-
 <script>
     function setup() {
         return {
@@ -126,15 +87,20 @@
                         })
                     });
                     const d = await r.json();
+                    if (!r.ok) {
+                        this.telegramError = true;
+                        this.telegramMessage = 'Не удалось сохранить настройки. Проверьте токен и Chat ID.';
+                        return;
+                    }
                     this.telegram = d;
                     this.botToken = '';
                     this.telegramMessage = d.bot_token_set
-                        ? (d.chat_id_set ? '✅ Сохранено, бот опрашивает Telegram' : '⚠️ Токен есть, но не указан chat_id')
-                        : '⚠️ Токен не задан';
+                        ? (d.chat_id_set ? 'Сохранено, бот опрашивает Telegram' : 'Токен есть, но не указан chat_id')
+                        : 'Токен не задан';
                     this.telegramError = !d.bot_token_set;
                 } catch (e) {
                     this.telegramError = true;
-                    this.telegramMessage = '❌ Ошибка сети: ' + e;
+                    this.telegramMessage = 'Ошибка сети: ' + e;
                 } finally {
                     this.telegramLoading = false;
                 }
@@ -147,10 +113,10 @@
                     const r = await fetch('/settings/telegram/test', {method: 'POST'});
                     const d = await r.json();
                     this.telegramError = !d.ok;
-                    this.telegramMessage = d.ok ? '📨 Сообщение отправлено — проверь Telegram' : '❌ ' + (d.detail || 'не отправлено');
+                    this.telegramMessage = d.ok ? 'Сообщение отправлено — проверьте Telegram' : (d.detail || 'Не удалось отправить сообщение');
                 } catch (e) {
                     this.telegramError = true;
-                    this.telegramMessage = '❌ Ошибка сети: ' + e;
+                    this.telegramMessage = 'Ошибка сети: ' + e;
                 } finally {
                     this.telegramLoading = false;
                 }
@@ -175,14 +141,14 @@
                     const d = await r.json();
                     if (d.ok) {
                         this.result = d;
-                        this.message = '✅ StarLine подключён!';
+                        this.message = 'StarLine подключён!';
                     } else {
                         this.error = true;
-                        this.message = '❌ ' + (d.detail || 'Ошибка подключения');
+                        this.message = typeof d.detail === 'string' ? d.detail : 'Проверьте данные приложения и аккаунта.';
                     }
                 } catch(e) {
                     this.error = true;
-                    this.message = '❌ Ошибка сети: ' + e;
+                    this.message = 'Ошибка сети: ' + e;
                 } finally {
                     this.loading = false;
                 }

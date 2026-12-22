@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set register = request.url.path == '/register' %}
+{% block title %}{{ 'Регистрация' if register else 'Вход' }} — Carp{% endblock %}
+{% block content %}
+<section class="auth card">
+    <span class="tile">{{ icon('circle-user-round' if register else 'log-in',26) }}</span>
+    <h1>{{ 'Создать аккаунт' if register else 'Вход в Carp' }}</h1>
+    {% if register %}
+    <p>Вы станете владельцем этой установки. После регистрации создать второй аккаунт нельзя.</p>
+    {% endif %}
+    <form method="post" action="/auth{{ path }}">
+        {% if register %}
+        <label>Имя<input name="username" autocomplete="name" class="input" required maxlength="100"></label>
+        {% endif %}
+        <label>Электронная почта<input type="email" name="email" autocomplete="username" class="input" required></label>
+        <label>Пароль<input type="password" name="password" class="input" required
+            {% if register %}autocomplete="new-password" minlength="6" placeholder="Не менее 6 символов"{% else %}autocomplete="current-password"{% endif %}></label>
+        <button class="btn-primary">{{ 'Зарегистрироваться' if register else 'Войти' }} {{ icon('arrow-right',18) }}</button>
+        <p role="alert"></p>
+    </form>
+    {% if register %}
+    <p>Уже есть аккаунт? <a href="/login">Войти</a></p>
+    {% elif not owner_exists %}
+    <p>Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+    const form = document.querySelector('.auth form');
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const error = form.querySelector('[role=alert]');
+        const button = form.querySelector('button');
+        const fields = Object.fromEntries(new FormData(form));
+        error.textContent = '';
+        if (fields.username && new TextEncoder().encode(fields.password).length > 72) {
+            error.textContent = 'Слишком длинный пароль. Максимум 72 байта в UTF-8.';
+            return;
+        }
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(fields)
+            });
+            const data = await response.json();
+            if (data.ok) {
+                const next = new URLSearchParams(location.search).get('next');
+                const pages = ['/dashboard', '/reports', '/service-plan/page', '/starline-console', '/setup'];
+                return location.assign(pages.includes(next) ? next : '/dashboard');
+            }
+            error.textContent = response.status === 401 ? 'Неверная почта или пароль.' :
+                typeof data.detail === 'string' ? data.detail : 'Проверьте введённые данные.';
+        } catch {
+            error.textContent = 'Не удалось подключиться к серверу. Попробуйте ещё раз.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+</script>
+{% endblock %}

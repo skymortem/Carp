@@ -81,3 +81,29 @@ async def test_landing_has_no_third_party_trackers(client):
     html = (await client.get("/")).text
     for tracker in ("google-analytics", "googletagmanager", "mc.yandex", "facebook", "hotjar"):
         assert tracker not in html
+
+
+@pytest.mark.asyncio
+async def test_auth_forms_match_their_endpoints(client):
+    register = (await client.get("/register")).text
+    login = (await client.get("/login")).text
+    assert 'action="/auth/register"' in register
+    assert 'name="username"' in register
+    assert 'autocomplete="new-password"' in register
+    assert 'action="/auth/login"' in login
+    assert 'name="username"' not in login
+    assert 'autocomplete="current-password"' in login
+
+
+@pytest.mark.asyncio
+async def test_first_login_before_starline_setup(client):
+    response = await client.post("/auth/register", json={
+        "email": "new@example.test", "username": "Owner", "password": "secret123",
+    })
+    assert response.status_code == 200
+    for url in ("/dashboard", "/service-plan/page"):
+        page = await client.get(url)
+        assert page.status_code == 200
+        assert 'Подключите StarLine' in page.text
+        assert 'href="/setup" class="btn-primary"' in page.text
+        assert 'x-data="serviceHistory()"' not in page.text

@@ -2,254 +2,164 @@
 {% block title %}Дашборд — Carp{% endblock %}
 {% block content %}
 <div x-data="dashboard()">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 class="text-2xl font-bold">
-            📊 Дашборд
-            {% if car and car.name %}<span class="text-lg text-slate-400 ml-2 font-normal">{{ car.name }}</span>{% endif %}
-        </h1>
-        <div class="flex items-center gap-4">
+    <div class="page-head">
+        <div>
+            <h1>{{ car.name if car and car.name else 'Дашборд' }}</h1>
             {% if freshness %}
-            <div class="flex items-center gap-2 text-sm" title="Интервал фонового сбора: {{ collect_interval_minutes }} мин">
-                <span class="inline-block w-2.5 h-2.5 rounded-full {{ {'ok': 'bg-green-500', 'late': 'bg-amber-400', 'stale': 'bg-red-500', 'never': 'bg-slate-500'}[freshness.state] }}"></span>
-                <span class="text-slate-300" x-text="freshnessText">{{ freshness.age_text }}</span>
+            <div class="freshness {{ freshness.state }}" title="{{ freshness.label }}">
+                <span x-text="freshnessText">{{ freshness.age_text }}</span>
+                · сбор раз в {{ collect_interval_minutes }} мин
             </div>
             {% endif %}
-            {% if starline_connected %}
-                <button @click="fetchStarLine()" :disabled="loading"
-                        class="btn-primary text-sm" x-text="loading ? 'Загрузка...' : '🔄 Собрать сейчас'">
-                </button>
-            {% endif %}
         </div>
+        {% if starline_connected %}
+        <button @click="fetchStarLine()" :disabled="loading" class="btn-primary">
+            {{ icon('refresh-cw',17) }} <span x-text="loading ? 'Загрузка…' : 'Собрать сейчас'">Собрать сейчас</span>
+        </button>
+        {% endif %}
     </div>
 
     {% if collect_error %}
-    <div class="card p-4 mb-6 border border-amber-700/50 bg-amber-900/20">
-        <div class="text-sm">
-            <span class="font-bold text-amber-400">Последний сбор не удался.</span>
-            {% if collect_error.at %}<span class="text-slate-500">{{ collect_error.at }}</span> · {% endif %}
-            <span class="font-mono text-amber-200">{{ collect_error.text }}</span>
-            <div class="text-slate-400 mt-1">
-                Успешный сбор убирает это сообщение. Полный стек — в логах сервиса:
-                <code class="text-xs">journalctl -u carp -n 100</code>
-            </div>
-        </div>
+    <div class="notice" role="alert">
+        <b>Последний сбор не удался.</b> {{ collect_error.at or '' }}
+        <p>{{ collect_error.text }}</p>
     </div>
     {% endif %}
-
-    {% if freshness and freshness.state in ('stale', 'never') and starline_connected %}
-    <div class="card p-4 mb-6 border border-red-700/50 bg-red-900/20">
-        <div class="text-sm">
-            <span class="font-bold text-red-400">Данные не обновляются.</span>
-            Последний снимок: {{ freshness.age_text }}. Проверь подключение StarLine на
-            <a href="/setup" class="text-blue-400 hover:text-blue-300">странице настроек</a>
-            и кнопку «Собрать сейчас».
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- Индикаторы -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-8">
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Пробег</div>
-            <div class="text-2xl font-bold" x-text="currentKm !== null ? currentKm.toLocaleString() + ' км' : '—'"></div>
-        </div>
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Топливо в баке</div>
-            <div class="text-2xl font-bold" x-text="latest?.fuel_litres != null ? latest.fuel_litres + ' л' : '—'"></div>
-        </div>
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Двигатель</div>
-            <div class="text-2xl font-bold" x-text="latest?.engine_on == null ? '—' : (latest.engine_on ? '🔥 Заведён' : '⏹ Заглушен')"
-                 :class="latest?.engine_on ? 'text-green-400' : 'text-slate-400'"></div>
-        </div>
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Моточасы</div>
-            <div class="text-2xl font-bold text-amber-400" x-text="motohoursDisplay"></div>
-            <div class="text-xs text-slate-500 mt-1">
-                из журнала событий StarLine{% if engine_since %} · с {{ engine_since.strftime('%d.%m.%Y') }}{% endif %}<span x-show="latest?.engine_on"> · 🟢 двигатель работает</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Диагностика: температуры, АКБ, ошибки OBD, автозапуск -->
-    {% if car %}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-8">
-        <div class="card p-4">
-            <div class="text-sm text-slate-400 mb-2">Температура</div>
-            <div class="space-y-1 text-sm">
-                <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-slate-500">Салон</span>
-                    <span class="text-lg font-semibold" x-text="fmtTemp(latest?.ctemperature)"></span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-slate-500">Улица</span>
-                    <span class="text-lg font-semibold text-slate-300" x-text="fmtTemp(latest?.outside_temp)"></span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                    <span class="text-slate-500">Двигатель</span>
-                    <span class="text-lg font-semibold" x-text="fmtTemp(latest?.etemperature)"></span>
-                </div>
-            </div>
-        </div>
-
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">АКБ</div>
-            {% if battery %}
-            <div class="text-2xl font-bold {% if battery.low %}text-amber-400{% else %}text-green-400{% endif %}">
-                {{ battery.value }}<span class="text-base font-medium text-slate-400 ml-1.5">{{ battery.unit }}</span>
-            </div>
-            <div class="text-xs mt-1 {% if battery.low %}text-amber-400{% else %}text-slate-500{% endif %}">
-                {% if battery.low %}низкое напряжение{% else %}в норме{% endif %}
-            </div>
-            {% else %}
-            <div class="text-2xl font-bold text-slate-500">—</div>
-            <div class="text-xs text-slate-500 mt-1">нет данных</div>
-            {% endif %}
-        </div>
-
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Ошибки OBD</div>
-            {% if obd_errors %}
-                <div class="text-2xl font-bold text-red-400">{{ obd_errors|length }}</div>
-                <div class="mt-1 space-y-0.5 text-xs">
-                    {% for e in obd_errors[:3] %}
-                    <div class="text-slate-300 truncate" title="{{ e.description or e.code }}">
-                        <span class="font-mono text-red-400">{{ e.code }}</span>{% if e.description %} · {{ e.description[:48] }}{% endif %}
-                    </div>
-                    {% endfor %}
-                    {% if obd_errors|length > 3 %}
-                    <div class="text-slate-500">и ещё {{ obd_errors|length - 3 }}</div>
-                    {% endif %}
-                </div>
-            {% elif device_settings %}
-                <div class="text-lg font-semibold text-green-400">Ошибок нет</div>
-                <div class="text-xs text-slate-500 mt-1">при последнем сборе</div>
-            {% else %}
-                <div class="text-lg font-semibold text-slate-500">—</div>
-                <div class="text-xs text-slate-500 mt-1">нажми «Собрать сейчас»</div>
-            {% endif %}
-        </div>
-
-        <div class="card p-4">
-            <div class="text-sm text-slate-400">Автозапуск</div>
-            {% if device_settings %}
-                {# Включённость задают флаги условий (`has`), а state.r_start значит
-                   «двигатель прямо сейчас запущен автозапуском» — не путать. #}
-                {% set enabled = device_settings.r_start_temp_on or device_settings.r_start_period_on
-                                 or device_settings.r_start_battery_on or device_settings.r_start_cron_on %}
-                {% if enabled %}
-                <div class="text-lg font-semibold text-green-400">Включён</div>
-                {% else %}
-                <div class="text-lg font-semibold text-slate-400">Выключен</div>
-                {% endif %}
-                {% if device_settings.r_start_active %}
-                <div class="text-xs text-green-400 mt-0.5">🟢 двигатель запущен автозапуском</div>
-                {% endif %}
-                {% set conditions = [] %}
-                {% if device_settings.r_start_temp_on and device_settings.r_start_temp is not none %}
-                    {% set _ = conditions.append('по температуре ' ~ device_settings.r_start_temp ~ ' °C') %}
-                {% endif %}
-                {% if device_settings.r_start_period_on and device_settings.r_start_period_h %}
-                    {% set _ = conditions.append('каждые ' ~ device_settings.r_start_period_h ~ ' ч') %}
-                {% endif %}
-                {% if device_settings.r_start_battery_on %}
-                    {# API отдаёт порог в сотых вольта: 1180 → 11.8 В #}
-                    {% set volts = (device_settings.r_start_battery / 100) if device_settings.r_start_battery and device_settings.r_start_battery > 100 else device_settings.r_start_battery %}
-                    {% set _ = conditions.append('по напряжению АКБ' ~ (' ' ~ volts|round(1) ~ ' В' if volts is not none else '')) %}
-                {% endif %}
-                {% if device_settings.r_start_cron_on %}
-                    {% set _ = conditions.append('по расписанию') %}
-                {% endif %}
-                <div class="mt-1 space-y-0.5 text-xs text-slate-400">
-                    {% for c in conditions %}<div>{{ c }}</div>{% endfor %}
-                    {% if not conditions %}<div class="text-slate-500">условия не заданы</div>{% endif %}
-                </div>
-            {% else %}
-                <div class="text-lg font-semibold text-slate-500">—</div>
-                <div class="text-xs text-slate-500 mt-1">настройки ещё не прочитаны</div>
-            {% endif %}
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- Сообщение если не подключён StarLine -->
     {% if not starline_connected %}
-    <div class="card p-8 text-center">
-        <div class="text-4xl mb-3">📡</div>
-        <h2 class="text-xl font-bold mb-2">Подключи StarLine</h2>
-        <p class="text-slate-400 mb-4">Чтобы данные собирались автоматически, укажи appId и секрет от StarLine API</p>
-        <a href="/setup" class="btn-primary">Настроить</a>
-    </div>
+    {% include "connect.html" %}
+    {% elif freshness and freshness.state in ('stale', 'never') %}
+    <p class="notice">Данные не обновляются. Проверьте <a href="/setup">подключение StarLine</a> и нажмите «Собрать сейчас».</p>
     {% endif %}
 
-    <!-- План ТО -->
-    {% if service_plans %}
-    <div class="card p-6 mb-6">
-        <h3 class="font-bold mb-4">🔧 Ближайшее ТО</h3>
-        <div class="space-y-2">
-            {% for p in service_plans %}
-            <div class="flex items-center justify-between py-2 px-3 rounded-lg {% if p.urgent %}bg-red-900/30 border border-red-700/50{% else %}bg-slate-800/30{% endif %}">
-                <span class="font-medium">{{ p.name }}{% if p.overdue %} · ТО требуется{% elif p.urgent %} · Скоро ТО{% endif %}</span>
-                <span class="text-sm {% if p.urgent %}text-red-400 font-bold{% else %}text-slate-400{% endif %}">{{ p.remain }}</span>
-            </div>
+    {% if car %}
+    <section class="metrics" aria-label="Последние известные показания">
+        <div class="card">
+            <h2>{{ icon('gauge') }} Пробег</h2>
+            <strong x-text="currentKm != null ? currentKm.toLocaleString('ru-RU') + ' км' : '—'"></strong>
+        </div>
+        <div class="card">
+            <h2>{{ icon('fuel') }} Топливо</h2>
+            <strong x-text="latest?.fuel_litres != null ? latest.fuel_litres + ' л' : '—'"></strong>
+        </div>
+        <div class="card">
+            <h2>{{ icon('timer') }} Моточасы</h2>
+            <strong x-text="motohoursDisplay"></strong>
+            <p class="source">Журнал событий StarLine{% if engine_since %} · с {{ engine_since.strftime('%d.%m.%Y') }}{% endif %}</p>
+        </div>
+        <div class="card">
+            <h2>{{ icon('power') }} Двигатель</h2>
+            <strong :class="latest?.engine_on && 'good'" x-text="latest?.engine_on == null ? '—' : (latest.engine_on ? 'Заведён' : 'Заглушен')"></strong>
+        </div>
+    </section>
+
+    <h2 class="section-title">Диагностика</h2>
+    <section class="metrics diagnostics" aria-label="Диагностика">
+        <div class="card">
+            <h3>{{ icon('thermometer') }} Температура</h3>
+            {% for label,key in [('Салон','ctemperature'),('Улица','outside_temp'),('Двигатель','etemperature')] %}
+            <p class="temp">{{ label }} <b x-text="fmtTemp(latest?.{{ key }})"></b></p>
             {% endfor %}
         </div>
-        <a href="/service-plan/page" class="text-sm text-blue-400 mt-3 inline-block hover:text-blue-300">Управлять списком →</a>
-    </div>
-    {% endif %}
-
-    <!-- Заправки: объём считает Carp, цену спрашивает Telegram-бот -->
-    {% if car %}
-    <div class="card p-4 mb-8">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-            <div class="text-sm text-slate-400">⛽ Заправки</div>
-            {% if fuel_totals.count %}
-            <div class="text-xs text-slate-500">
-                всего {{ '%.0f'|format(fuel_totals.litres) }} л · {{ '%.2f'|format(fuel_totals.cost) }} ₽
-                за {{ fuel_totals.count }} {{ 'заправку' if fuel_totals.count == 1 else ('заправки' if fuel_totals.count < 5 else 'заправок') }}
-            </div>
+        <div class="card">
+            <h3>{{ icon('battery-charging') }} АКБ</h3>
+            {% if battery %}
+            <strong>{{ battery.value }} {{ battery.unit }}</strong>
+            <p class="{{ 'warn' if battery.low else 'good' }}">{{ 'низкое напряжение' if battery.low else 'в норме' }}</p>
+            {% else %}
+            <strong>—</strong><p>Нет данных</p>
             {% endif %}
         </div>
-        {% if fuel_fills %}
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="text-xs text-slate-500">
-                    <tr class="border-b border-slate-800">
-                        <th class="text-left font-normal py-1">Дата</th>
-                        <th class="text-right font-normal py-1">Объём</th>
-                        <th class="text-right font-normal py-1">Цена за литр</th>
-                        <th class="text-right font-normal py-1">Стоимость</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for f in fuel_fills %}
-                    <tr class="border-b border-slate-800/60">
-                        <td class="py-1.5">{{ f.detected_at.strftime('%d.%m.%Y %H:%M') if f.detected_at else '—' }}</td>
-                        <td class="text-right">{{ '%.1f'|format(f.volume_litres) }} л</td>
-                        <td class="text-right">
-                            {% if f.price_per_litre is not none %}{{ '%.2f'|format(f.price_per_litre) }} ₽
-                            {% elif f.status == 'skipped' %}<span class="text-slate-500">—</span>
-                            {% else %}<span class="text-amber-400">ждёт цену</span>{% endif %}
-                        </td>
-                        <td class="text-right">
-                            {% if f.total_cost is not none %}{{ '%.2f'|format(f.total_cost) }} ₽{% else %}—{% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="card">
+            <h3>{{ icon('activity') }} Ошибки OBD</h3>
+            {% if obd_errors %}
+            <details>
+                <summary class="danger">Ошибки ({{ obd_errors|length }}) {{ icon('chevron-down',16) }}</summary>
+                {% for e in obd_errors %}
+                <p><code class="danger">{{ e.code }}</code> {{ e.description or '' }}</p>
+                {% endfor %}
+            </details>
+            {% elif device_settings %}
+            <strong class="good">Ошибок нет</strong><p>При последнем сборе</p>
+            {% else %}
+            <strong>—</strong><p>Нет данных</p>
+            {% endif %}
         </div>
-        <div class="text-xs text-slate-500 mt-2">
-            Объём — разница уровней топлива между снимками. Цену Carp спрашивает в Telegram.
+        <div class="card">
+            <h3>{{ icon('settings-2') }} Автозапуск</h3>
+            {% if device_settings %}
+            {% set enabled = device_settings.r_start_temp_on or device_settings.r_start_period_on
+                             or device_settings.r_start_battery_on or device_settings.r_start_cron_on %}
+            <strong class="{{ 'good' if enabled }}">{{ 'Включён' if enabled else 'Выключен' }}</strong>
+            {% if device_settings.r_start_active %}<p class="good">двигатель запущен автозапуском</p>{% endif %}
+            {% set conditions = [] %}
+            {% if device_settings.r_start_temp_on and device_settings.r_start_temp is not none %}
+                {% set _ = conditions.append('по температуре ' ~ device_settings.r_start_temp ~ ' °C') %}
+            {% endif %}
+            {% if device_settings.r_start_period_on and device_settings.r_start_period_h %}
+                {% set _ = conditions.append('каждые ' ~ device_settings.r_start_period_h ~ ' ч') %}
+            {% endif %}
+            {% if device_settings.r_start_battery_on %}
+                {% set raw = device_settings.r_start_battery %}
+                {% set volts = raw / 100 if raw and raw > 100 else raw %}
+                {% set _ = conditions.append('по напряжению АКБ' ~ (' ' ~ volts|round(1) ~ ' В' if volts is not none else '')) %}
+            {% endif %}
+            {% if device_settings.r_start_cron_on %}
+                {% set _ = conditions.append('по расписанию') %}
+            {% endif %}
+            {% for condition in conditions %}<p>{{ condition }}</p>{% else %}<p>Условия не заданы</p>{% endfor %}
+            {% else %}
+            <strong>—</strong><p>Нет настроек</p>
+            {% endif %}
         </div>
-        {% else %}
-        <div class="text-sm text-slate-500">
-            Заправок пока не было. Carp заметит прирост топлива при следующем сборе и спросит цену литра в Telegram.
-        </div>
-        {% endif %}
-    </div>
+    </section>
     {% endif %}
 
+    {% if car %}
+    <div class="overview">
+        <section class="card upcoming">
+            <h2>Ближайшее ТО</h2>
+            {% for p in service_plans %}
+            <div>
+                <b>{{ p.name }}</b>
+                <p class="{{ 'danger' if p.overdue else 'warn' if p.urgent }}">
+                    {% if p.overdue %}ТО требуется · {% elif p.urgent %}Скоро ТО · {% endif %}{{ p.remain }}
+                </p>
+            </div>
+            {% else %}
+            <p>Добавьте операции и интервалы обслуживания, чтобы видеть здесь сроки замены масла, фильтров и других расходников.</p>
+            {% endfor %}
+            <a href="/service-plan/page">{{ 'Весь план ТО' if service_plans else 'Настроить план ТО' }} {{ icon('arrow-right',16) }}</a>
+        </section>
+        <section class="card fills">
+            <h2>Заправки</h2>
+            {% if fuel_totals.count %}
+            <p>Всего {{ '%.1f'|format(fuel_totals.litres) }} л · {{ '%.2f'|format(fuel_totals.cost) }} ₽ · заправок с ценой {{ fuel_totals.count }}</p>
+            {% endif %}
+            {% if fuel_fills %}
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Дата (UTC)</th><th>Объём</th><th>Цена за литр</th><th>Стоимость</th></tr></thead>
+                    <tbody>
+                    {% for f in fuel_fills %}
+                        <tr>
+                            <td>{{ f.detected_at.strftime('%d.%m.%Y %H:%M') if f.detected_at else '—' }}</td>
+                            <td>{{ '%.1f л'|format(f.volume_litres) }}</td>
+                            <td>{% if f.price_per_litre is not none %}{{ '%.2f ₽'|format(f.price_per_litre) }}
+                                {% elif f.status == 'skipped' %}—
+                                {% else %}<span class="warn">ждёт цену</span>{% endif %}</td>
+                            <td>{{ '%.2f ₽'|format(f.total_cost) if f.total_cost is not none else '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p>Заправок пока нет. Carp определит объём по изменению уровня топлива. Подключите <a href="/setup#telegram">Telegram-бота</a>, чтобы указывать цену за литр.</p>
+            {% endif %}
+            <a href="/reports">Отчёты о пробеге и расходах {{ icon('arrow-right',16) }}</a>
+        </section>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}
 
@@ -272,7 +182,7 @@
                 if (m === null || m === undefined) return '—';
                 const h = Math.floor(m / 60);
                 const min = m % 60;
-                return h + 'ч ' + min + 'м';
+                return h.toLocaleString('ru-RU') + ' ч ' + min + ' мин';
             },
             fmtTemp(value) {
                 if (value === null || value === undefined) return '—';
@@ -303,6 +213,7 @@
 
     function humanizeAge(last) {
         const minutes = Math.max(0, Math.floor((Date.now() - last.getTime()) / 60000));
+        if (minutes < 1) return 'только что';
         if (minutes < 60) return minutes + ' мин назад';
         const hours = Math.floor(minutes / 60);
         if (hours < 24) return hours + ' ч назад';

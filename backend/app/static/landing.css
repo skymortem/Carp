@@ -1,0 +1,128 @@
+body { overflow-x: clip }
+main.wrap { width: 100%; overflow-x: clip; padding-inline: max(5%, (100% - 1200px) / 2) }
+.hero { position: relative; display: grid; grid-template-columns: 46% 54%; align-items: center; padding: clamp(48px,4vw,60px) 0 }
+.intro { position: relative; z-index: 1 }
+.tag,.privacy { display: inline-flex; gap: 9px; align-items: center; font-size: 13px }
+.tag {
+    padding: 6px 13px;
+    color: #81b6ff;
+    font-weight: 650;
+    background: #327af518;
+    border: 1px solid #488dff45;
+    border-radius: 32px;
+}
+h1 { font-size: clamp(40px,4.64vw,62px); line-height: 1.09; letter-spacing: -.058em; margin: 22px 0 }
+h1 span { color: #5092ff }
+.intro p { font-size: clamp(16px,1.35vw,18px); max-width: 455px; width: 95%; line-height: 1.65; color: #b0bcd0 }
+.intro .actions { margin: 32px 0 18px }
+.intro .actions a { font-size: 15px; min-height: 52px; padding-inline: 23px; gap: 12px }
+.privacy { color: var(--subtle) }
+.privacy svg { color: #92aaca }
+
+/* Плашки и линии привязаны к одной системе координат с фотографией. */
+.vehicle {
+    width: 106%;
+    aspect-ratio: 680/500;
+    position: relative;
+    container-type: inline-size;
+}
+.vehicle::before,.vehicle::after { content: ''; position: absolute; pointer-events: none; z-index: -1 }
+.vehicle::before {
+    inset: -23% -36%;
+    background: radial-gradient(ellipse closest-side at 53% 54%, #154aa2a6, #10367766 51%, transparent 100%);
+}
+.vehicle::after {
+    inset: -10% -19%;
+    background: radial-gradient(circle,#82b9ff40 .9px,transparent 1.2px) center / 22px 22px;
+    mask-image: radial-gradient(ellipse closest-side,black 42%,transparent 100%);
+}
+.vehicle img { position: absolute; width: 100%; height: auto; top: 18%; left: 0; filter: drop-shadow(0 20px 14px #0008) }
+.connectors { position: absolute; inset: 0; width: 100%; fill: #4189ff; stroke: #e0efff; stroke-width: 2 }
+.connectors path { fill: none; stroke: #82bfff; stroke-width: 1.4 }
+.halo { stroke: #a3d0ff80; fill: #2a81ff63; stroke-width: 1 }
+.reading {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 1.8cqw;
+    padding: 1.7cqw 2.45cqw;
+    background: linear-gradient(115deg,#192b46e6,#111c2eed);
+    border: 1px solid #84b5f25c;
+    box-shadow: inset 0 1px #ffffff08,0 8px 30px #0004;
+    backdrop-filter: blur(12px);
+    border-radius: 2.2cqw;
+    color: #c1ccdf;
+    font-size: 2cqw;
+    line-height: 1.4;
+}
+.reading .icon { width: 3.9cqw; height: 3.9cqw; color: #69acff }
+.reading strong { display: block; font-size: 3.1cqw; color: white; font-weight: 750; letter-spacing: -.02em }
+.reading small { font-size: .79em; font-weight: 600 }
+.tank { left: 10.3%; bottom: 79.6% }
+.voltage { left: 69%; bottom: 80.2% }
+.distance { left: 41%; top: 86% }
+
+#features { display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; scroll-margin-top: 40px }
+article.card { background: linear-gradient(125deg,#131c2a,#101620); padding: clamp(19px,2vw,28px) }
+article:nth-child(2) .tile { color: var(--green); background: #19d99c1a }
+article:nth-child(3) .tile { color: var(--amber); background: #ff9a311a }
+article:nth-child(4) .tile { color: #b296ff; background: #a07aff1f }
+article h2 { font-size: clamp(18px,1.48vw,20px); margin: 20px 0 10px }
+article p,.info p { font-size: 15px; color: var(--muted); line-height: 1.65 }
+.info { display: grid; grid-template-columns: 40% 1fr; padding-block: 72px }
+.info h2 { font-size: clamp(28px,3vw,40px); font-weight: 800 }
+.info ol { list-style: none; padding: 0; counter-reset: step }
+.info li { position: relative; padding-left: 68px; counter-increment: step }
+.info li::before {
+    content: counter(step,decimal-leading-zero); font-size: 15px; font-weight: 750; color: var(--blue);
+    position: absolute; inset: 0 auto auto 0; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 50%; width: 46px; height: 46px; display: grid; place-items: center;
+}
+.info li:not(:last-child) { padding-bottom: 32px }
+.info li:not(:last-child)::after { content:''; position: absolute; inset: 46px auto 0 23px; width: 1px; background: var(--line) }
+.info p { margin-top: 8px }
+#about,details+details,footer { border-top: 1px solid var(--line) }
+details { padding: 20px 0 }
+details:first-child { padding-top: 10px }
+summary { display: flex; align-items: center; justify-content: space-between; font-weight: 700; gap: 12px }
+summary::-webkit-details-marker { display:none }
+summary .icon { color: var(--blue) }
+details[open] .icon { transform: rotate(180deg) }
+footer { display: flex; align-items: center; gap: 24px; padding: 28px 0; font-size: 13px; color: var(--subtle) }
+footer a:last-child { margin-left: auto }
+@media (max-width: 1050px) {
+    .intro .actions { gap: 10px }
+    .intro .actions a { padding-inline: 14px; font-size: 14px; gap: 8px }
+    #features { grid-template-columns: repeat(2,1fr) }
+}
+@media (max-width: 850px) {
+    .hero { display: flex; flex-direction: column; padding: 46px 0 36px; gap: 28px }
+    .intro { text-align: center }
+    .intro p { margin-inline: auto; width: 100% }
+    .intro .actions { justify-content: center; margin: 24px 0 14px }
+    h1 { margin: 16px 0; font-size: clamp(32px,9.7vw,54px) }
+    .vehicle { width: min(108%,590px) }
+    .reading { font-size: max(11px,2cqw); padding: 1.4cqw 2.1cqw }
+    .reading strong { font-size: max(14px,3.1cqw) }
+    .reading .icon { width: max(18px,3.9cqw); height: max(18px,3.9cqw) }
+    .info { grid-template-columns: 1fr; padding-block: 48px; gap: 28px }
+}
+@media (max-width: 580px) {
+    .hero { padding-top: 34px }
+    .intro p { font-size: 15px }
+    .intro .actions a { padding-inline: 12px; font-size: 13px; min-height: 46px; gap: 7px }
+    .intro .actions .icon { width: 17px }
+    .privacy { font-size: 12px }
+    #features { grid-template-columns: 1fr; gap: 12px }
+    article.card { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px }
+    article h2 { margin: 0 }
+    article p { font-size: 14px }
+    .tile { grid-row: span 2; width: 42px; height: 42px }
+    .info li { padding-left: 58px }
+    footer { flex-wrap: wrap; gap: 12px }
+    footer span { order: 1; width: 100% }
+}
+@media (max-width: 374px) {
+    .intro .actions a { padding-inline: 9px; font-size: 12px }
+    .intro .btn-primary .icon { display: none }
+}

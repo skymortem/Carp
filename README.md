@@ -8,6 +8,8 @@ Self-hosted учёт автомобиля по данным со StarLine: пр�
 
 ![Дашборд Carp](docs/dashboard.png)
 
+[Главная](docs/landing.png) · [Мобильная версия](docs/mobile.png) · [Отчёты](docs/reports.png)
+
 ## Возможности
 
 - **Автосбор раз в час** — пробег, топливо, моточасы, GPS, напряжение АКБ, температуры салона и двигателя.
@@ -26,7 +28,7 @@ Self-hosted учёт автомобиля по данным со StarLine: пр�
 
 ## Стек
 
-FastAPI · SQLAlchemy (async) · SQLite · Alembic · Jinja2 + Tailwind + HTMX + Alpine.js · Chart.js · APScheduler
+FastAPI · SQLAlchemy (async) · SQLite · Alembic · Jinja2 + CSS + Alpine.js · Chart.js · APScheduler
 
 ## Быстрый старт
 

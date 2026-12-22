@@ -237,7 +237,7 @@ async def series(
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request, db: AsyncSession = Depends(get_db)):
     owner_exists = await db.scalar(select(User.id).limit(1)) is not None
-    return HTMLResponse(render("auth/login.html", request=request, owner_exists=owner_exists))
+    return HTMLResponse(render("auth/form.html", request=request, owner_exists=owner_exists))
 
 
 @router.get("/register", response_class=HTMLResponse)
@@ -246,7 +246,7 @@ async def register_page(request: Request, db: AsyncSession = Depends(get_db)):
     # которая гарантированно вернёт 403, — плохой сценарий.
     if await db.scalar(select(User.id).limit(1)) is not None:
         return RedirectResponse(url="/login", status_code=302)
-    return HTMLResponse(render("auth/register.html", request=request, owner_exists=False))
+    return HTMLResponse(render("auth/form.html", request=request, owner_exists=False))
 
 
 @router.get("/setup", response_class=HTMLResponse)

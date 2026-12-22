@@ -1,229 +1,179 @@
 {% extends "base.html" %}
 {% block title %}План ТО — Carp{% endblock %}
+
+{% macro fields(model) %}
+<div class="fields">
+    <label class="wide">Название операции
+        <input x-model="{{ model }}.name" class="input" required maxlength="200">
+    </label>
+    {% for field, unit in [('km','км'),('months','мес.'),('motohours','моточасы')] %}
+    <label>Интервал ({{ unit }})
+        <input type="number" min="1" x-model="{{ model }}.interval_{{ field }}" class="input">
+    </label>
+    {% endfor %}
+    <label class="wide">Заметки
+        <input x-model="{{ model }}.notes" class="input">
+    </label>
+</div>
+{% endmacro %}
+
 {% block content %}
+{% if not car %}
+<h1>План ТО</h1>
+{% include "connect.html" %}
+{% else %}
 <div x-data="servicePlan()">
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">🔧 План ТО</h1>
-        <div class="flex gap-2">
-            <button @click="showComplete = true" class="btn-primary text-sm">✅ Пройти ТО</button>
-            <button @click="showForm = true" class="btn-secondary text-sm">+ Добавить операцию</button>
+    <div class="page-head">
+        <h1>План ТО</h1>
+        <div class="actions">
+            {% if plans %}
+            <button @click="$refs.complete.showModal()" class="btn-primary">{{ icon('check',18) }} Пройти ТО</button>
+            {% endif %}
+            <button @click="$refs.add.showModal()" class="{{ 'btn-secondary' if plans else 'btn-primary' }}">{{ icon('plus',18) }} Добавить операцию</button>
         </div>
     </div>
 
-    <!-- Форма добавления операции (только шаблон) -->
-    <div x-show="showForm" class="card p-6 mb-6" x-cloak>
-        <h3 class="font-bold mb-4">Новая операция ТО</h3>
-        <p class="text-sm text-slate-400 mb-4">Создай шаблон операции. После прохождения ТО начнётся отсчёт до следующего.</p>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-            <div>
-                <label class="block text-sm text-slate-400 mb-1">Название операции</label>
-                <input type="text" x-model="form.name" class="input">
+    <dialog x-ref="add" class="card" aria-labelledby="add-title">
+        <h2 id="add-title">Новая операция ТО</h2>
+        <p>Задайте хотя бы один интервал. Отсчёт начнётся после первой отметки о прохождении ТО.</p>
+        <form @submit.prevent="save()">
+            {{ fields('form') }}
+            <div class="actions">
+                <button class="btn-primary" :disabled="saving">Сохранить</button>
+                <button type="button" @click="$refs.add.close()" class="btn-secondary">Отмена</button>
             </div>
-            <div>
-                <label class="block text-sm text-slate-400 mb-1">Интервал (км)</label>
-                <input type="number" x-model="form.interval_km" class="input">
+            <p role="alert" class="danger" x-text="message"></p>
+        </form>
+    </dialog>
+    <dialog x-ref="edit" class="card" aria-labelledby="edit-title">
+        <h2 id="edit-title">Редактировать операцию</h2>
+        <form @submit.prevent="submitEdit()">
+            {{ fields('editForm') }}
+            <div class="actions">
+                <button class="btn-primary" :disabled="editForm.loading">Сохранить</button>
+                <button type="button" @click="$refs.edit.close()" class="btn-secondary">Отмена</button>
             </div>
-            <div>
-                <label class="block text-sm text-slate-400 mb-1">Интервал (месяцев)</label>
-                <input type="number" x-model="form.interval_months" class="input">
-            </div>
-            <div>
-                <label class="block text-sm text-slate-400 mb-1">Интервал (моточасы)</label>
-                <input type="number" x-model="form.interval_motohours" class="input">
-            </div>
-            <div>
-                <label class="block text-sm text-slate-400 mb-1">Заметки</label>
-                <input type="text" x-model="form.notes" class="input">
-            </div>
-        </div>
-        <div class="flex gap-2">
-            <button @click="save()" class="btn-primary">Сохранить</button>
-            <button @click="showForm = false" class="btn-secondary">Отмена</button>
-        </div>
-        <div class="mt-2 text-sm" x-text="message" :class="error ? 'text-red-400' : 'text-green-400'"></div>
-    </div>
-
-    <!-- Модалка: редактирование операции -->
-    <div x-show="editForm.show" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" x-cloak @click.away="editForm.show = false">
-        <div class="card p-6 w-full max-w-lg mx-4">
-            <h3 class="font-bold mb-4">✎ Редактировать операцию</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div class="md:col-span-2">
-                    <label class="block text-sm text-slate-400 mb-1">Название</label>
-                    <input type="text" x-model="editForm.name" class="input" placeholder="Замена масла">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Интервал (км)</label>
-                    <input type="number" x-model="editForm.interval_km" class="input" placeholder="10000">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Интервал (мес)</label>
-                    <input type="number" x-model="editForm.interval_months" class="input" placeholder="12">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Интервал (моточасы)</label>
-                    <input type="number" x-model="editForm.interval_motohours" class="input" placeholder="250">
-                </div>
-                <div>
-                    <label class="block text-sm text-slate-400 mb-1">Заметки</label>
-                    <input type="text" x-model="editForm.notes" class="input" placeholder="Масло 5W-30">
-                </div>
-            </div>
-            <div class="flex gap-2">
-                <button @click="submitEdit()" class="btn-primary" x-text="editForm.loading ? 'Сохранение...' : '💾 Сохранить'"></button>
-                <button @click="editForm.show = false" class="btn-secondary">Отмена</button>
-            </div>
-            <div class="mt-2 text-sm" x-text="editForm.msg" :class="editForm.err ? 'text-red-400' : 'text-green-400'"></div>
-        </div>
-    </div>
-
-    <!-- Модалка: Пройти ТО -->
-    <div x-show="showComplete" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" x-cloak @click.away="showComplete = false">
-        <div class="card p-6 w-full max-w-lg mx-4 max-h-[80vh] overflow-y-auto">
-            <h3 class="font-bold mb-2 text-lg">✅ Пройти ТО</h3>
-            <p class="text-sm text-slate-400 mb-4">Выбери операции и укажи пробег/моточасы/дату (оставь пустым — подставится текущее).</p>
-
-            <div class="mb-4 space-y-2 max-h-40 overflow-y-auto">
+            <p role="alert" class="danger" x-text="editForm.msg"></p>
+        </form>
+    </dialog>
+    <dialog x-ref="complete" class="card" aria-labelledby="complete-title">
+        <h2 id="complete-title">Пройти ТО</h2>
+        <p>Выберите операции. Если оставить поля пустыми, Carp подставит текущую дату и последние показания.</p>
+        <form @submit.prevent="submitComplete()">
+            <div class="checklist">
                 {% for p in plans %}
-                <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" x-model="complete.ids" value="{{ p.id }}" class="accent-blue-500">
-                    <span class="text-sm">{{ p.name }}</span>
-                </label>
-                {% else %}
-                <p class="text-sm text-slate-500">Нет операций. Сначала добавь.</p>
+                <label><input type="checkbox" x-model="complete.ids" value="{{ p.id }}"> {{ p.name }}</label>
                 {% endfor %}
             </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Пробег (км)</label>
-                    <input type="number" x-model="complete.mileage_km" class="input text-sm" placeholder="Текущий">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Накопительные моточасы (ч)</label>
-                    <input type="number" x-model="complete.motohours" class="input text-sm" placeholder="Текущие">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Дата</label>
-                    <input type="date" x-model="complete.date" class="input text-sm">
-                </div>
+            <div class="fields">
+                <label>Пробег (км)<input type="number" min="0" x-model="complete.mileage_km" class="input" placeholder="Текущий"></label>
+                <label>Моточасы (ч)<input type="number" min="0" x-model="complete.motohours" class="input" placeholder="Текущие"></label>
+                <label>Дата<input type="date" x-model="complete.date" class="input"></label>
             </div>
-
-            <div class="flex gap-2">
-                <button @click="submitComplete()" :disabled="complete.loading" class="btn-primary"
-                        x-text="complete.loading ? 'Сохранение...' : '💾 Сохранить'"></button>
-                <button @click="showComplete = false" class="btn-secondary">Отмена</button>
+            <div class="actions">
+                <button :disabled="complete.loading || !complete.ids.length" class="btn-primary">Сохранить</button>
+                <button type="button" @click="$refs.complete.close()" class="btn-secondary">Отмена</button>
             </div>
-            <div class="mt-2 text-sm" x-text="complete.msg" :class="complete.err ? 'text-red-400' : 'text-green-400'"></div>
+            <p role="alert" class="danger" x-text="complete.msg"></p>
+        </form>
+    </dialog>
+
+    {% for p in plans %}
+    <article class="card operation">
+        <div>
+            <h3>{{ p.name }}</h3>
+            <p>{% if p.active %}Последнее ТО · {{ p.last_info }}{% else %}ТО ещё не проводилось{% endif %}</p>
+            <p>Интервал
+                {% if p.interval_km %} · {{ p.interval_km }} км{% endif %}
+                {% if p.interval_months %} · {{ p.interval_months }} мес.{% endif %}
+                {% if p.interval_motohours %} · {{ p.interval_motohours }} ч{% endif %}
+            </p>
+            {% if p.notes %}<p>{{ p.notes }}</p>{% endif %}
         </div>
-    </div>
-
-    <!-- Список операций -->
-    {% if plans %}
-    <div class="space-y-3">
-        {% for p in plans %}
-        <div class="card p-4 flex items-center justify-between {% if p.overdue %}border-l-4 border-l-red-500{% elif p.urgent %}border-l-4 border-l-amber-500{% elif not p.active %}border-l-4 border-l-slate-600{% endif %}">
-            <div class="flex-1">
-                <div class="font-bold">{{ p.name }}</div>
-                <div class="text-sm text-slate-400 mt-1">
-                    {% if p.active %}
-                    Последнее ТО: {{ p.last_info }}
-                    {% else %}
-                    <span class="text-slate-500">Не проводилось</span>
-                    {% endif %}
-                </div>
-                <div class="text-sm mt-1">
-                    Интервал:
-                    {% if p.interval_km %}{{ p.interval_km }} км · {% endif %}
-                    {% if p.interval_months %}{{ p.interval_months }} мес · {% endif %}
-                    {% if p.interval_motohours %}{{ p.interval_motohours }} ч{% endif %}
-                    {% if not p.interval_km and not p.interval_months and not p.interval_motohours %}не задан{% endif %}
-                </div>
-                {% if p.overdue %}
-                <div class="text-sm text-red-400 font-bold mt-1">⚠️ {{ p.status }}</div>
-                {% elif p.urgent %}
-                <div class="text-sm text-amber-400 mt-1">Скоро ТО: {{ p.status }}</div>
-                {% elif p.active %}
-                <div class="text-sm text-slate-500 mt-1">Осталось: {{ p.status }}</div>
-                {% endif %}
-                {% if p.notes %}
-                <div class="text-xs text-slate-500 mt-1">{{ p.notes }}</div>
-                {% endif %}
-            </div>
-            <div class="ml-4 shrink-0 flex gap-2">
-                <button @click="edit($el.dataset)" data-id="{{ p.id }}" data-name="{{ p.name }}" data-interval_km="{{ p.interval_km or '' }}" data-interval_months="{{ p.interval_months or '' }}" data-interval_motohours="{{ p.interval_motohours or '' }}" data-notes="{{ p.notes or '' }}" class="text-slate-400 text-sm hover:text-white">✎</button>
-                <button @click="remove({{ p.id }})" class="text-red-400 text-sm hover:text-red-300">✕</button>
-            </div>
+        {% if p.active or p.urgent %}
+        <div class="remaining {{ 'danger' if p.overdue else 'warn' if p.urgent }}">
+            <b>{{ 'ТО требуется' if p.overdue else 'Скоро ТО' if p.urgent else 'Осталось' }}</b>
+            <div>{{ p.status }}</div>
         </div>
-        {% endfor %}
-    </div>
+        {% endif %}
+        <div class="tools">
+            <button @click="edit($el.dataset); $refs.edit.showModal()" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                    data-interval_km="{{ p.interval_km or '' }}" data-interval_months="{{ p.interval_months or '' }}"
+                    data-interval_motohours="{{ p.interval_motohours or '' }}" data-notes="{{ p.notes or '' }}"
+                    aria-label="Изменить {{ p.name }}">{{ icon('pencil',18) }}</button>
+            <button @click="remove({{ p.id }})" class="danger" aria-label="Удалить {{ p.name }}">{{ icon('trash-2',18) }}</button>
+        </div>
+    </article>
     {% else %}
-    <div class="card p-8 text-center">
-        <div class="text-4xl mb-3">🔧</div>
-        <h2 class="text-xl font-bold mb-2">План ТО пуст</h2>
-        <p class="text-slate-400">Добавь операции по обслуживанию — после прохождения будем напоминать когда пора!</p>
-    </div>
-    {% endif %}
+    <section class="card empty">
+        <span class="tile">{{ icon('wrench',26) }}</span>
+        <h2>План ТО пуст</h2>
+        <p>Добавьте первую операцию, например замену масла. Укажите интервал в километрах, месяцах или моточасах.</p>
+    </section>
+    {% endfor %}
 </div>
 
-<!-- История выполненных ТО -->
-<div class="mt-6" x-data="serviceHistory()">
-    <div class="card p-6">
-        <h3 class="font-bold mb-4">📜 История ТО</h3>
-        <div x-show="!loaded" class="text-sm text-slate-400">Загрузка...</div>
-        <div x-show="loaded && history.length === 0" class="text-sm text-slate-500">Пока нет выполненных ТО.</div>
-        <div x-show="loaded && history.length > 0" class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-slate-400 border-b border-slate-700">
-                        <th class="text-left py-2">Дата</th>
-                        <th class="text-left py-2">Операция</th>
-                        <th class="text-right py-2">Пробег</th>
-                        <th class="text-right py-2">Моточасы</th>
+<section class="card records" x-data="serviceHistory()">
+    <h2>История ТО</h2>
+    <p x-show="!loaded">Загрузка…</p>
+    <p x-cloak x-show="loaded && history.length === 0" x-text="error || 'Пока нет выполненных ТО.'"></p>
+    <div x-cloak x-show="history.length > 0" class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Дата</th><th>Операция</th><th>Пробег</th><th>Моточасы</th></tr>
+            </thead>
+            <tbody>
+                <template x-for="h in history" :key="h.id">
+                    <tr>
+                        <td x-text="h.done_at"></td>
+                        <td x-text="h.plan_name"></td>
+                        <td x-text="h.mileage_km != null ? h.mileage_km + ' км' : '—'"></td>
+                        <td x-text="h.motohours"></td>
                     </tr>
-                </thead>
-                <tbody>
-                    <template x-for="h in history" :key="h.id">
-                        <tr class="border-b border-slate-800">
-                            <td class="py-2" x-text="h.done_at"></td>
-                            <td class="py-2" x-text="h.plan_name"></td>
-                            <td class="py-2 text-right" x-text="h.mileage_km != null ? h.mileage_km + ' км' : '—'"></td>
-                            <td class="py-2 text-right" x-text="h.motohours"></td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
-        </div>
+                </template>
+            </tbody>
+        </table>
     </div>
-</div>
+</section>
+{% endif %}
 
 <script>
 function servicePlan() {
     return {
-        showForm: false,
-        showComplete: false,
         message: '',
-        error: false,
+        saving: false,
         form: { name: '', interval_km: null, interval_months: null, interval_motohours: null, notes: '' },
-        editForm: { show: false, id: null, name: '', interval_km: null, interval_months: null, interval_motohours: null, notes: '', loading: false, msg: '', err: false },
-        complete: { ids: [], mileage_km: null, motohours: null, date: '', loading: false, msg: '', err: false },
+        editForm: { id: null, name: '', interval_km: null, interval_months: null, interval_motohours: null, notes: '', loading: false, msg: '' },
+        complete: { ids: [], mileage_km: null, motohours: null, date: '', loading: false, msg: '' },
         optionalNumber(value) {
             return value === '' || value === null || value === undefined ? null : Number(value);
         },
+        operationData(fields) {
+            return {
+                name: fields.name,
+                interval_km: this.optionalNumber(fields.interval_km),
+                interval_months: this.optionalNumber(fields.interval_months),
+                interval_motohours: this.optionalNumber(fields.interval_motohours),
+                notes: fields.notes || '',
+            };
+        },
         async save() {
-            this.message = ''; this.error = false;
+            if (this.saving) return;
+            this.message = '';
+            this.saving = true;
             try {
                 const r = await fetch('/service-plan/add', {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({...this.form, interval_km: this.optionalNumber(this.form.interval_km), interval_months: this.optionalNumber(this.form.interval_months), interval_motohours: this.optionalNumber(this.form.interval_motohours)})
+                    body: JSON.stringify(this.operationData(this.form))
                 });
                 const d = await r.json();
                 if (d.ok) location.reload();
-                else { this.error = true; this.message = d.detail; }
-            } catch(e) { this.error = true; this.message = 'Ошибка сети: ' + e; }
+                else { this.message = typeof d.detail === 'string' ? d.detail : 'Проверьте введённые данные.'; }
+            } catch(e) { this.message = 'Ошибка сети: ' + e; }
+            finally { this.saving = false; }
         },
         async submitComplete() {
-            this.complete.loading = true; this.complete.msg = ''; this.complete.err = false;
+            this.complete.loading = true; this.complete.msg = '';
             try {
                 const r = await fetch('/service-plan/complete', {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -236,8 +186,8 @@ function servicePlan() {
                 });
                 const d = await r.json();
                 if (d.ok) location.reload();
-                else { this.complete.err = true; this.complete.msg = d.detail; }
-            } catch(e) { this.complete.err = true; this.complete.msg = 'Ошибка сети: ' + e; }
+                else { this.complete.msg = typeof d.detail === 'string' ? d.detail : 'Проверьте введённые данные.'; }
+            } catch(e) { this.complete.msg = 'Ошибка сети: ' + e; }
             finally { this.complete.loading = false; }
         },
         async remove(id) {
@@ -253,27 +203,20 @@ function servicePlan() {
             this.editForm.interval_months = data.interval_months !== '' ? parseInt(data.interval_months) : null;
             this.editForm.interval_motohours = data.interval_motohours !== '' ? parseInt(data.interval_motohours) : null;
             this.editForm.notes = data.notes || '';
-            this.editForm.show = true;
             this.editForm.msg = '';
         },
         async submitEdit() {
-            this.editForm.loading = true; this.editForm.msg = ''; this.editForm.err = false;
+            this.editForm.loading = true; this.editForm.msg = '';
             try {
                 const r = await fetch('/service-plan/update/' + this.editForm.id, {
                     method: 'PUT',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        name: this.editForm.name,
-                        interval_km: this.optionalNumber(this.editForm.interval_km),
-                        interval_months: this.optionalNumber(this.editForm.interval_months),
-                        interval_motohours: this.optionalNumber(this.editForm.interval_motohours),
-                        notes: this.editForm.notes || '',
-                    })
+                    body: JSON.stringify(this.operationData(this.editForm))
                 });
                 const d = await r.json();
                 if (d.ok) location.reload();
-                else { this.editForm.err = true; this.editForm.msg = d.detail; }
-            } catch(e) { this.editForm.err = true; this.editForm.msg = 'Ошибка сети: ' + e; }
+                else { this.editForm.msg = typeof d.detail === 'string' ? d.detail : 'Проверьте введённые данные.'; }
+            } catch(e) { this.editForm.msg = 'Ошибка сети: ' + e; }
             finally { this.editForm.loading = false; }
         },
     };
@@ -283,11 +226,19 @@ function serviceHistory() {
     return {
         history: [],
         loaded: false,
-        init() {
-            fetch('/service-plan/history').then(r=>r.json()).then(d=>{ this.history = d; this.loaded = true; });
+        error: '',
+        async init() {
+            try {
+                const r = await fetch('/service-plan/history');
+                if (!r.ok) throw new Error();
+                this.history = await r.json();
+            } catch {
+                this.error = 'Не удалось загрузить историю ТО.';
+            } finally {
+                this.loaded = true;
+            }
         },
     };
 }
 </script>
-<style>[x-cloak] { display: none !important; }</style>
 {% endblock %}

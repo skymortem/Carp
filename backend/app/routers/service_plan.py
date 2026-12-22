@@ -166,7 +166,10 @@ async def service_plan_page(
     user: User = Depends(get_current_user_from_cookie),
     db: AsyncSession = Depends(get_db),
 ):
-    car = await get_car(user, db)
+    car = await db.scalar(select(Car).where(Car.user_id == user.id).limit(1))
+    if car is None:
+        return HTMLResponse(render_template("service_plan.html", request=request,
+            user=user, car=None, plans=[]))
     current_km, current_mh = await current_readings(db, car.id)
 
     result = await db.execute(select(ServicePlan).where(ServicePlan.car_id == car.id))
