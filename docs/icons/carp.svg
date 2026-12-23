@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" fill="none">
+  <title>Carp</title>
+  <defs>
+    <linearGradient id="dial" x1="4" y1="34" x2="36" y2="4" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#245BEB"/>
+      <stop offset="1" stop-color="#54B6FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M6.7 34a20 20 0 0 1 26-28M43 18a20 20 0 0 1-1.7 16" stroke="url(#dial)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M43 5 28.4 27.1a5.4 5.4 0 1 1-7.5-7.5Z" fill="#358BFA"/>
+  <circle cx="24" cy="24" r="2" fill="#C6F7FF"/>
+</svg>
