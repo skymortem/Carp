@@ -26,7 +26,7 @@ async def test_dashboard_pull_refresh(owner):
     harness = """
         import assert from 'node:assert/strict';
         const window = {enablePullRefresh, scrollY: 0};
-        const navigator = {maxTouchPoints: 5};
+        const navigator = {maxTouchPoints: 0};
         const media = {matches: false, addEventListener(_, handler) { this.change = handler; }};
         const matchMedia = () => media;
         const handlers = {};
@@ -38,9 +38,9 @@ async def test_dashboard_pull_refresh(owner):
         };
         const target = {closest: () => null};
         const start = () => handlers.touchstart({target, touches: [{clientX: 0, clientY: 100}]});
-        const move = (dy, dx = 0) => {
+        const move = (dy, dx = 0, cancelable = true) => {
             let blocked = false;
-            handlers.touchmove?.({cancelable: true, preventDefault() { blocked = true; },
+            handlers.touchmove?.({cancelable, preventDefault() { blocked = true; },
                                   touches: [{clientX: dx, clientY: 100 + dy}]});
             return blocked;
         };
@@ -57,6 +57,8 @@ async def test_dashboard_pull_refresh(owner):
         start(); assert.equal(move(120), false);
         media.matches = true;
         media.change();
+        assert.equal(typeof handlers.touchmove, 'function');
+        assert.equal(move(120), false);
         window.scrollY = 60;
         start(); window.scrollY = 0;
         assert.equal(move(120), false);
@@ -67,7 +69,14 @@ async def test_dashboard_pull_refresh(owner):
         start(); move(120); move(20); handlers.touchend();
         start(); move(120); handlers.touchcancel(); handlers.touchend();
         start(); move(120); handlers.touchstart({target, touches: [{}, {}]}); handlers.touchend();
-        start(); assert.equal(move(120), true);
+        // Слабый сдвиг вбок и неотменяемые события в начале жеста на iPhone.
+        window.scrollY = 0.5;
+        start();
+        assert.equal(move(0, 2), false);
+        assert.equal(move(20, 1, false), false);
+        assert.ok(d.pull > 0 && d.pull < 1);
+        assert.equal(move(120, 0, false), false);
+        assert.equal(d.pull, 1);
         assert.equal(calls.length, 0);
         handlers.touchend();
         assert.equal(d.loading, true);
@@ -78,7 +87,7 @@ async def test_dashboard_pull_refresh(owner):
         assert.equal(reloads, 0);
         assert.equal(errors.length, 1);
         assert.equal(d.loading, false);
-        start(); move(120); handlers.touchend();
+        start(); assert.equal(move(120), true); handlers.touchend();
         await new Promise(setImmediate);
         assert.equal(reloads, 1);
     """

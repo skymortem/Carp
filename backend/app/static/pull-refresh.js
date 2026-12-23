@@ -1,34 +1,39 @@
 // Один жест на дашборде запускает тот же сбор, что и кнопка на компьютере.
 function enablePullRefresh(dashboard) {
-    if (!navigator.maxTouchPoints) return;
     const mobile = matchMedia('(pointer: coarse) and (max-width: 940px)');
     const threshold = 80;
+    const atTop = () => window.scrollY <= 1;
     let start = null;
 
     function reset() {
         start = null;
         dashboard.pull = 0;
-        document.removeEventListener('touchmove', move);
     }
 
     function begin(event) {
         reset();
-        if (!mobile.matches || dashboard.loading || window.scrollY > 0 ||
-            event.touches.length !== 1 || window.visualViewport?.scale > 1 ||
+        if (!mobile.matches || dashboard.loading || !atTop() ||
+            event.touches.length !== 1 || window.visualViewport?.scale > 1.01 ||
             document.querySelector('nav.open') ||
-            event.target.closest('button, input, select, textarea, .table-wrap')) return;
+            event.target.closest?.('button, input, select, textarea, .table-wrap')) return;
 
-        start = event.touches[0];
-        // Блокировать прокрутку можно только для жеста, начавшегося наверху.
-        document.addEventListener('touchmove', move, { passive: false });
+        const { clientX, clientY } = event.touches[0];
+        start = { clientX, clientY };
     }
 
     function move(event) {
-        if (!event.cancelable || event.touches.length !== 1 || window.scrollY > 0) return reset();
+        if (!start) return;
+        if (event.touches.length !== 1 || !atTop()) return reset();
         const touch = event.touches[0];
+        const dx = Math.abs(touch.clientX - start.clientX);
         const dy = touch.clientY - start.clientY;
-        if (dy <= Math.abs(touch.clientX - start.clientX)) return reset();
-        event.preventDefault();
+        // Первые несколько пикселей ещё не определяют направление жеста.
+        if (Math.max(dx, Math.abs(dy)) < 6) {
+            dashboard.pull = 0;
+            return;
+        }
+        if (dy <= dx) return reset();
+        if (event.cancelable) event.preventDefault();
         dashboard.pull = Math.min(dy / threshold, 1);
     }
 
@@ -40,6 +45,9 @@ function enablePullRefresh(dashboard) {
 
     function syncMode() {
         reset();
+        // В WebKit обработчик должен быть готов до первого касания.
+        if (mobile.matches) document.addEventListener('touchmove', move, { passive: false });
+        else document.removeEventListener('touchmove', move);
         document.documentElement.classList.toggle('pull-enabled', mobile.matches);
     }
 
