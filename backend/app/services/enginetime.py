@@ -9,7 +9,7 @@
 Точка отсчёта (baseline):
   * первый снимок с пробегом в базе — «с момента, как машина появилась в Carp»,
     а не «последние 30 дней»;
-  * но не глубже журнала StarLine: он хранится 30 дней, раньше считать нечего;
+  * при первой синхронизации запрашиваем не более 30 дней;
   * выбранная дата фиксируется в app_state и больше не сдвигается — иначе
     счётчик «уезжал» бы вперёд и старые моточасы пропадали.
 
@@ -21,6 +21,7 @@
 """
 import bisect
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
@@ -31,15 +32,12 @@ from app.services.starline import StarLineError
 
 logger = logging.getLogger(__name__)
 
-# Коды событий StarLine. Основа — 1037/1042 («Двигатель запущен/остановлен»),
-# остальные варианты пусков (с брелка, с сервера, дистанционные, по условию)
-# добавлены на случай, если конкретное устройство шлёт только их.
-ENGINE_ON = {
-    601, 603, 604,                     # общие «двигатель запущен»
-    1037, 1040,                        # запуск / начал заводиться
-    605, 613, 614, 615, 616, 617,
-    618, 619, 620,                     # пуски по способу инициирования
-}
+# /json/v3/library/events. На S96v2 перед успешным автозапуском приходит 1040.
+# 603 и 604 управляют дополнительным каналом, двигатель они не подтверждают.
+START_ATTEMPTS = {1040, 1436, 1437, 1438, 1439}
+START_TIMEOUT = 120  # не связывать потерянную попытку с позднейшим пуском
+REMOTE_STARTS = {605, 613, 614, 615, 616, 617, 618, 619, 620}
+ENGINE_ON = {601, 1037} | REMOTE_STARTS
 ENGINE_OFF = {
     602,                               # общий «двигатель остановлен»
     1042,                              # остановлен
@@ -47,7 +45,7 @@ ENGINE_OFF = {
     626, 627, 628,                     # остановки по способу инициирования
 }
 
-JOURNAL_DAYS = 30          # глубина журнала, которую отдаёт StarLine
+JOURNAL_DAYS = 30          # размер окна запроса журнала
 OVERLAP_SECONDS = 6 * 3600  # перекрытие окон: события на стыке не теряются
 
 
@@ -65,34 +63,121 @@ def _dt_to_ts(value: datetime) -> int:
     return int(value.replace(tzinfo=timezone.utc).timestamp())
 
 
-def sessions_from_events(events: Iterable[dict]) -> list[tuple[int, Optional[int]]]:
-    """Свернуть журнал в интервалы работы двигателя.
+@dataclass
+class EngineRun:
+    start: int
+    start_event: int
+    autostart_at: int | None = None
+    end: int | None = None
 
-    Возвращает список (start_ts, end_ts|None) в unix-секундах, по возрастанию.
-    Второй элемент None означает «двигатель ещё работает».
-    """
+
+def engine_runs(events: Iterable[dict]) -> list[EngineRun]:
+    """Свернуть журнал в интервалы, сохранив способ и момент успешного пуска."""
+    # При одинаковом времени попытка должна предшествовать подтверждению.
     ordered = sorted(
-        (int(item["timestamp"]), int(item["type"]))
-        for item in events
-        if isinstance(item, dict) and item.get("timestamp") and item.get("type") is not None
+        ((int(item["timestamp"]), int(item["type"])) for item in events
+         if isinstance(item, dict) and item.get("timestamp") and item.get("type") is not None),
+        key=lambda pair: (pair[0], pair[1] not in START_ATTEMPTS, pair[1]),
     )
-    sessions: list[tuple[int, Optional[int]]] = []
-    started: Optional[int] = None
-
+    runs = []
+    current = None
+    attempt = None
     for ts, code in ordered:
-        if code in ENGINE_ON:
-            # Повторный «запущен» внутри уже открытой сессии — то же событие,
-            # пришедшее другим кодом (бортовой + дистанционный пуск).
-            if started is None:
-                started = ts
-        elif code in ENGINE_OFF and started is not None:
-            if ts >= started:
-                sessions.append((started, ts))
-            started = None
+        if code in ENGINE_OFF:
+            if current is not None:
+                current.end = ts
+            current = attempt = None
+        elif code in (610, 1041, 1065):
+            # Неудачная попытка или включение зажигания водителем.
+            attempt = None
+        elif code in START_ATTEMPTS and current is None:
+            attempt = (ts, code)
+        elif code in ENGINE_ON:
+            if current is None:
+                # S96v2: 1040, затем 1037. Ключ старой сессии и общий
+                # счётчик привязаны к 1040. Прогрев считаем только с 1037.
+                if attempt and ts - attempt[0] <= START_TIMEOUT:
+                    current = EngineRun(*attempt, autostart_at=ts)
+                else:
+                    current = EngineRun(ts, code)
+                runs.append(current)
+                attempt = None
+            # Некоторые блоки сообщают способ вторым событием того же пуска.
+            if (code in REMOTE_STARTS and current.autostart_at is None
+                    and ts - current.start <= START_TIMEOUT):
+                current.start_event = code
+                current.autostart_at = current.start
+    return runs
 
-    if started is not None:
-        sessions.append((started, None))
-    return sessions
+
+def sessions_from_events(events: Iterable[dict]) -> list[tuple[int, Optional[int]]]:
+    return [(run.start, run.end) for run in engine_runs(events)]
+
+
+def parse_journal(events):
+    try:
+        runs = engine_runs(events)
+        for run in runs:
+            for ts in (run.start, run.autostart_at, run.end):
+                if ts is not None:
+                    _ts_to_dt(ts)
+        return runs
+    except (TypeError, ValueError, OverflowError, OSError) as exc:
+        raise StarLineError("Некорректное событие двигателя") from exc
+
+
+def matching_session(existing, run):
+    # 1040 может прийти позже 1037. В этом случае в БД уже есть сессия
+    # с ключом по подтверждению. Не дублируем её и не сдвигаем шкалу ТО.
+    row = existing.get(_ts_to_dt(run.start))
+    if row is None and run.autostart_at is not None:
+        row = existing.get(_ts_to_dt(run.autostart_at))
+    return row
+
+
+def record_start(row, run):
+    if run.autostart_at is not None:
+        row.autostart_at = max(utc_naive(row.started_at), _ts_to_dt(run.autostart_at))
+    elif row.autostart_at is not None:
+        return  # Повторное неполное окно не отменяет подтверждённый пуск.
+    row.start_event = run.start_event
+
+
+async def backfill_starts(client, device_id, existing, since, now):
+    """Сверить старые сессии без изменения границ и показаний для ТО."""
+    missing = sorted(t for t, row in existing.items() if t < since and row.start_event is None)
+    if not missing:
+        return
+    # До двух месячных окон за сбор. На стыке захватываем подтверждение пуска.
+    start = _dt_to_ts(missing[0]) - START_TIMEOUT
+    limit = min(_dt_to_ts(missing[-1]) + START_TIMEOUT, _dt_to_ts(now))
+    for _ in range(2):
+        end = min(start + JOURNAL_DAYS * 86400, limit)
+        events = await client.get_events(device_id, start, end)
+        for run in parse_journal(events):
+            row = matching_session(existing, run)
+            if row is not None and row.start_event is None:
+                record_start(row, run)
+        if end == limit:
+            break
+        start = end - START_TIMEOUT
+
+
+async def autostart_minutes(db, car_id, until):
+    """Сложить секунды до момента показания общего счётчика, округлить один раз."""
+    rows = (await db.execute(
+        select(EngineSession.start_event, EngineSession.autostart_at, EngineSession.ended_at)
+        .where(EngineSession.car_id == car_id, EngineSession.started_at <= until)
+    )).all()
+    if not rows or any(code is None for code, _, _ in rows):
+        return None
+    limit = utc_naive(until)
+    seconds = 0
+    for _, start, end in rows:
+        if start is not None:
+            stop = min(limit, utc_naive(end)) if end else limit
+            seconds += max(0, (stop - utc_naive(start)).total_seconds())
+    return round(seconds / 60)
 
 
 class Cumulative:
@@ -188,15 +273,7 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None, *, firs
         since = max(utc_naive(last_start) - timedelta(seconds=OVERLAP_SECONDS), start_point)
 
     events = await client.get_events(car.starline_device_id, _dt_to_ts(since), _dt_to_ts(now))
-    try:
-        # Не применять неполное окно, если время запуска или остановки не читается.
-        parsed = sessions_from_events(events)
-        for start, end in parsed:
-            _ts_to_dt(start)
-            if end is not None:
-                _ts_to_dt(end)
-    except (TypeError, ValueError, OverflowError, OSError) as exc:
-        raise StarLineError("Некорректное событие двигателя") from exc
+    parsed = parse_journal(events)
     start_ts = _dt_to_ts(start_point)
 
     existing = {
@@ -206,15 +283,20 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None, *, firs
         )).scalars().all()
     }
 
+    # Если начало окна отрезало попытку, 1037 всё ещё относится к тому же пуску.
+    confirmed = {utc_naive(row.autostart_at): row for row in existing.values() if row.autostart_at}
     dirty = []
-    for start, end in parsed:
+    for run in parsed:
+        start, end = run.start, run.end
         if end is not None and end <= start_ts:
             continue  # сессия целиком до точки отсчёта
         # «Запущен» мог случиться до точки отсчёта, а «остановлен» — после:
         # обрезаем начало, иначе сессия захватит время вне истории Carp.
         started_at = _ts_to_dt(max(start, start_ts))
         ended_at = _ts_to_dt(end) if end is not None else None
-        row = existing.get(started_at)
+        row = matching_session(existing, run) or confirmed.get(started_at)
+        if row is None and start < start_ts:
+            row = existing.get(started_at)
         if row is None:
             row = EngineSession(car_id=car.id, started_at=started_at, ended_at=ended_at)
             db.add(row)
@@ -223,7 +305,13 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None, *, firs
         elif ended_at is not None and (row.ended_at is None or utc_naive(row.ended_at) < ended_at):
             # Сессия была открытой (или закрылась раньше) — журнал уточнил конец.
             row.ended_at = ended_at
-            dirty.append(started_at)
+            dirty.append(utc_naive(row.started_at))
+        record_start(row, run)
+
+    try:
+        await backfill_starts(client, car.starline_device_id, existing, since, now)
+    except StarLineError as exc:
+        logger.info("Не удалось уточнить старые запуски: %s", exc)
 
     removed = await db.execute(
         delete(EngineSession).where(

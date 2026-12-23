@@ -66,7 +66,7 @@
             <strong x-text="motohoursDisplay"></strong>
             <p class="source">
                 {% if engine_source == 'native' %}Счётчик StarLine
-                {% elif engine_source == 'events' %}Журнал событий StarLine{% if engine_since %} · с {{ engine_since.strftime('%d.%m.%Y') }}{% endif %}
+                {% elif engine_source == 'events' %}из них автозапуск: {{ autostart_hours }}
                 {% elif current_mh is not none %}Источник неизвестен
                 {% else %}Нет данных{% endif %}
             </p>

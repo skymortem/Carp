@@ -8,7 +8,7 @@ import app.models.user  # noqa: F401
 from app.database import Base
 from app.migrations import BASELINE_REVISION, run_migrations
 
-HEAD = "0006_activity"
+HEAD = "0007_autostart"
 
 
 def _async_url(tmp_path, name="fresh.db"):
@@ -105,6 +105,8 @@ def test_activity_upgrade_keeps_history_without_guessing_device_time(tmp_path):
         conn.execute(text("INSERT INTO users (id,email,username,hashed_password) VALUES (1,'a','b','c')"))
         conn.execute(text("INSERT INTO cars (id,user_id,name) VALUES (1,1,'car')"))
         conn.execute(text("INSERT INTO star_snaps (car_id,ts,is_armed) VALUES (1,'2025-01-01',1)"))
+        conn.execute(text("INSERT INTO engine_sessions (car_id,started_at,ended_at) "
+                          "VALUES (1,'2025-01-01 12:00:00','2025-01-01 12:10:00')"))
     for revision in ("head", "0005_history", "head"):
         if revision == "head":
             command.upgrade(config, revision)
@@ -114,8 +116,12 @@ def test_activity_upgrade_keeps_history_without_guessing_device_time(tmp_path):
         with engine.connect() as conn:
             assert conn.execute(text("SELECT name, ts, is_armed FROM cars JOIN star_snaps "
                                      "ON cars.id = star_snaps.car_id")).one() == ("car", "2025-01-01", 1)
+            assert conn.execute(text("SELECT started_at, ended_at FROM engine_sessions")).one() == (
+                "2025-01-01 12:00:00", "2025-01-01 12:10:00")
             if revision == "head":
                 assert conn.execute(text("SELECT last_activity_at FROM cars")).one() == (None,)
+                assert conn.execute(text("SELECT start_event, autostart_at FROM engine_sessions")).one() == (
+                    None, None)
     engine.dispose()
 
 

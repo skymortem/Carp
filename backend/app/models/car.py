@@ -193,6 +193,8 @@ class EngineSession(Base):
     car_id = Column(Integer, ForeignKey("cars.id"), nullable=False, index=True)
     started_at = Column(DateTime(timezone=True), nullable=False)
     ended_at = Column(DateTime(timezone=True), nullable=True)  # None — двигатель ещё работает
+    start_event = Column(Integer, nullable=True)  # код StarLine, NULL до сверки с журналом
+    autostart_at = Column(DateTime(timezone=True), nullable=True)  # успешный пуск, без прокрутки
 
 
 class FuelFill(Base):

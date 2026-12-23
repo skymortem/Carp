@@ -12,9 +12,9 @@ from app.models.user import User
 from app.routers.settings import dashboard_layout
 from app.models.car import Car, DeviceSettings, EngineSession, FuelFill, ObdError, StarSnap, ServicePlan
 from app.services.auth import get_current_user_from_cookie, maybe_user
-from app.services import health
+from app.services import enginetime, health
 from app.services.freshness import describe_freshness, naive_utcnow
-from app.services.maintenance import current_readings, upcoming_services
+from app.services.maintenance import current_readings, format_hours, upcoming_services
 from app.templating import render
 
 router = APIRouter(tags=["pages"])
@@ -96,7 +96,7 @@ async def dashboard_page(
     fuel_fills = []
     fuel_totals = {"count": 0, "litres": 0.0, "cost": 0.0}
     collect_error = None
-    engine_since = None
+    autostart = None
     engine_source = None
     activity = None
     interval = max(30, settings.collect_interval_minutes)
@@ -133,14 +133,18 @@ async def dashboard_page(
         starline_connected = bool(car.starline_device_id)
         freshness = describe_freshness(newest.ts if newest else None, interval)
         collect_error = await health.last_error(db)
-        engine_since, started, ended = (await db.execute(
-            select(func.min(EngineSession.started_at), func.max(EngineSession.started_at),
+        started, ended = (await db.execute(
+            select(func.max(EngineSession.started_at),
                    func.max(EngineSession.ended_at)).where(EngineSession.car_id == car.id)
         )).one()
         activity = last_activity(car.last_activity_at, started, ended)
-        engine_source = await db.scalar(select(StarSnap.motohours_source).where(
-            StarSnap.car_id == car.id, StarSnap.motohours_minutes.isnot(None)
-        ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
+        engine_source, measured_at = (await db.execute(
+            select(StarSnap.motohours_source, StarSnap.ts).where(
+                StarSnap.car_id == car.id, StarSnap.motohours_minutes.isnot(None)
+            ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1)
+        )).first() or (None, None)
+        if engine_source == "events":
+            autostart = await enginetime.autostart_minutes(db, car.id, measured_at)
         battery = describe_battery(latest.get("battery_v"), latest.get("battery_type")) if latest else None
 
         device_settings = await db.scalar(
@@ -177,7 +181,7 @@ async def dashboard_page(
         motohours_reset_at=getattr(car, "motohours_reset_at", None) if car else None,
         service_plans=service_plans, current_km=current_km, current_mh=current_mh,
         fuel_fills=fuel_fills, fuel_totals=fuel_totals, collect_error=collect_error,
-        engine_since=engine_since, engine_source=engine_source, activity=activity,
+        autostart_hours=format_hours(autostart), engine_source=engine_source, activity=activity,
         obd_status=obd_status, start_status=start_status,
         collect_interval_minutes=interval))
 

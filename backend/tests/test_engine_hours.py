@@ -82,7 +82,7 @@ async def test_baseline_is_first_snapshot_with_mileage(owner):
 
 @pytest.mark.asyncio
 async def test_baseline_is_capped_by_journal_depth(owner):
-    """Журнал StarLine — 30 дней: более старую историю считать не по чему."""
+    """При первой загрузке запрашиваем до 30 дней."""
     from app.database import async_session
 
     async with async_session() as db:
@@ -200,7 +200,7 @@ async def test_native_counter_survives_fallback_and_late_stop(owner):
         assert "Счётчик StarLine" in (await owner.get("/dashboard")).text
         client.get_events.return_value = _events((t + 60, START))
         await collect(3600, None)
-        assert "Журнал событий StarLine" in (await owner.get("/dashboard")).text
+        assert "из них автозапуск: 0 ч 0 мин" in (await owner.get("/dashboard")).text
         client.get_events.return_value = _events((t + 60, START), (t + 660, STOP))
         await collect(7200, None)
         await collect(7200, None)
@@ -254,3 +254,108 @@ async def test_first_native_after_event_history_keeps_service_scale(owner):
         rows = (await db.scalars(select(StarSnap).order_by(StarSnap.ts))).all()
         assert [r.motohours_native for r in rows] == [None, None, 6000, 6030]
         assert [r.motohours_minutes for r in rows] == [None, 10, 10, 40]
+
+
+def test_s96_autostart_needs_confirmation_and_ends_before_driver_restart():
+    events = _events(
+        (100, 1040), (108, START), (420, 1406), (422, STOP),
+        (430, 1065), (432, START), (700, STOP),
+        (800, 1040), (805, 1041), (820, START), (950, STOP),
+        (960, 1040), (1120, START), (1200, STOP), (1300, 1040),
+    )
+    runs = enginetime.engine_runs(reversed(events))
+    assert [(run.autostart_at, run.end) for run in runs] == [
+        (108, 422), (None, 700), (None, 950), (None, 1200)]
+    assert runs[0].start == 100 and runs[0].start_event == 1040
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("layout", ["cards", "vehicle"])
+async def test_autostart_dashboard_sums_confirmed_seconds_once(owner, layout):
+    from app.database import async_session
+
+    await owner.post("/settings/dashboard", json={"layout": layout})
+    t = _ts(_now() - timedelta(hours=4))
+    client = FakeClient(_events(
+        (t, 1040), (t + 8, START), (t + 1028, STOP),
+        (t + 1040, START), (t + 1800, STOP),
+        (t + 1900, 615), (t + 1900, START), (t + 1920, 623),
+        (t + 2000, 617), (t + 2000, 617), (t + 2020, STOP),
+        (t + 2100, 605), (t + 2101, START),
+    ))
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+        db.add(StarSnap(car_id=1, ts=enginetime._ts_to_dt(t - 1), mileage_km=100))
+        db.add(StarSnap(car_id=1, ts=enginetime._ts_to_dt(t + 4800), mileage_km=110))
+        await db.commit()
+        await enginetime.sync_sessions(db, client, car)
+        assert await enginetime.sync_sessions(db, client, car) == (0, 0)
+        await db.commit()
+        html = (await owner.get("/dashboard")).text
+        assert "Журнал событий StarLine" not in html
+        assert "из них автозапуск: 1 ч 3 мин" in html
+        client.events.append({"type": STOP, "timestamp": t + 2160})
+        await enginetime.sync_sessions(db, client, car)
+        await db.commit()
+        assert "из них автозапуск: 0 ч 19 мин" in (await owner.get("/dashboard")).text
+
+
+@pytest.mark.asyncio
+async def test_autostart_backfill_preserves_existing_hours_and_retries(owner):
+    from app.database import async_session
+    from app.models.car import AppState
+    from app.services.starline import StarLineError
+
+    now = _now().replace(microsecond=0)
+    first = now - timedelta(days=40)
+    last = now - timedelta(hours=1)
+    t, u = _ts(first), _ts(last)
+
+    class History(FakeClient):
+        unavailable = True
+
+        async def get_events(self, device_id, period_start, period_end):
+            if self.unavailable and period_start <= t:
+                raise StarLineError("Недоступно")
+            events = await super().get_events(device_id, period_start, period_end)
+            return [e for e in events if period_start <= e["timestamp"] <= period_end]
+
+    client = History(_events((t, 1040), (t + 8, START), (t + 608, STOP),
+                             (u, START), (u + 100, STOP)))
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+        db.add(AppState(key="engine_baseline_1", value=first.isoformat()))
+        db.add(EngineSession(car_id=1, started_at=first, ended_at=first + timedelta(seconds=608)))
+        db.add(EngineSession(car_id=1, started_at=last, ended_at=last + timedelta(seconds=100)))
+        snap = StarSnap(car_id=1, ts=now, mileage_km=10, motohours_minutes=123, motohours_source="events")
+        db.add(snap)
+        await db.commit()
+        assert await enginetime.sync_sessions(db, client, car, now) == (0, 0)
+        assert await enginetime.autostart_minutes(db, 1, now) is None
+        client.unavailable = False
+        assert await enginetime.sync_sessions(db, client, car, now) == (0, 0)
+        assert await enginetime.autostart_minutes(db, 1, now) == 10
+        client.windows.clear()
+        await enginetime.sync_sessions(db, client, car, now)
+        assert len(client.windows) == 1
+        await db.refresh(snap)
+        assert snap.motohours_minutes == 123
+
+
+@pytest.mark.asyncio
+async def test_delayed_autostart_marker_does_not_duplicate_session(owner):
+    from app.database import async_session
+
+    now = _now().replace(microsecond=0)
+    t = _ts(now) - 3600
+    client = FakeClient(_events((t + 8, START), (t + 608, STOP)))
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+        assert await enginetime.sync_sessions(db, client, car, now) == (1, 0)
+        assert await enginetime.autostart_minutes(db, 1, now) == 0
+        client.events += _events((t, 1040))
+        assert await enginetime.sync_sessions(db, client, car, now) == (0, 0)
+        client.events.pop()
+        assert await enginetime.sync_sessions(db, client, car, now) == (0, 0)
+        assert await enginetime.autostart_minutes(db, 1, now) == 10
+        assert await enginetime.cumulative_minutes(db, 1, now) == 10
