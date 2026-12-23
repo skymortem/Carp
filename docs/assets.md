@@ -4,6 +4,9 @@
 
 - Manrope Variable из `@fontsource-variable/manrope`, начертания 200–800 для кириллицы и латиницы. Лицензия находится в `fonts/Manrope-LICENSE.txt`.
 - Спрайт `icons/ui.svg` содержит значки Lucide 0.468.0 и знак GitHub из Simple Icons 13.21.0 (CC0). См. `icons/Lucide-LICENSE.txt`.
+- Для вкладок браузера используется [favicon.svg](../backend/app/static/icons/favicon.svg).
+  Резервный вариант `favicon-32.png` (32×32) также доступен по адресу `/favicon.ico`.
+  При замене обновите версии ссылок в `base.html`, `offline.html` и `sw.js`, а также версию кеша в `sw.js`.
 - Иконки в манифесте PWA используют спидометр из [ui.html](../backend/app/templates/ui.html).
 - Для iOS есть [отдельный векторный оригинал](../backend/app/static/icons/apple-touch-icon.svg).
   Экспортируйте его в непрозрачный PNG 180×180 под именем `apple-touch-icon.png`.

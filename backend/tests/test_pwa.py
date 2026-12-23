@@ -55,6 +55,29 @@ async def test_icons_and_favicon_are_available(client):
 
 
 @pytest.mark.asyncio
+async def test_browser_favicons_match_offline_page_and_fallback(client):
+    html = (await client.get("/")).text
+    offline = (await client.get("/static/offline.html")).text
+    worker = (await client.get("/sw.js")).text
+    links = r'<link rel="icon" type="([^"]+)" sizes="([^"]+)" href="([^"]+)"'
+    icons = re.findall(links, html)
+    assert icons == re.findall(links, offline)
+    assert {(mime, size) for mime, size, _ in icons} == {
+        ("image/png", "32x32"), ("image/svg+xml", "any"),
+    }
+    for mime, _, url in icons:
+        assert url in worker
+        icon = await client.get(url)
+        assert icon.status_code == 200
+        assert icon.headers["content-type"].split(";")[0] == mime
+        if mime == "image/png":
+            assert struct.unpack_from(">II", icon.content, 16) == (32, 32)
+            assert (await client.get("/favicon.ico")).content == icon.content
+        else:
+            assert "<svg" in icon.text
+
+
+@pytest.mark.asyncio
 async def test_ios_icon_matches_home_screen_size_and_precache(client):
     html = (await client.get("/")).text
     link = re.search(r'<link rel="apple-touch-icon" sizes="180x180" href="([^"]+)"', html)
