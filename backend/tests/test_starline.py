@@ -61,6 +61,7 @@ async def test_connect_persists_and_manual_scheduler_share_client(owner, monkeyp
     device_data = AsyncMock(return_value={'obd': {'ts': 1780000000, 'mileage': 120000}, 'state': {'motohrs': 9000}})
     monkeypatch.setattr(StarLineClient, 'ensure_auth', auth)
     monkeypatch.setattr(StarLineClient, 'get_device_data', device_data)
+    monkeypatch.setattr(StarLineClient, 'get_obd_errors', AsyncMock(return_value=[]))
     response = await owner.post('/starline/connect', json=dict(app_id='app', app_secret="s'\\ecret", login='owner', password='pass', device_id='device1'))
     assert response.status_code == 200, response.text
     assert (tmp_path / '.env').stat().st_mode & 0o777 == 0o600
@@ -91,3 +92,34 @@ def test_default_secret_is_generated_once(tmp_path):
             first = saved
         else:
             assert saved == first
+
+
+@pytest.mark.parametrize("key", [None, "change-me-to-random-secret-in-production",
+                                 "change-me-to-something-secret-in-production", "a" * 64])
+def test_installation_key_persists(tmp_path, key):
+    from dotenv import dotenv_values
+
+    root = Path(__file__).resolve().parents[1]
+    path = tmp_path / ".env"
+    path.write_text((root / ".env.example").read_text() if key is None else f"SECRET_KEY={key}\n")
+    env = dict(os.environ, PYTHONPATH=str(root))
+    env.pop("SECRET_KEY", None)
+    cmd = [os.sys.executable, "-c", "from app.config import settings; assert len(settings.secret_key) == 64"]
+    subprocess.run(cmd, env=env, cwd=tmp_path, check=True)
+    saved = dotenv_values(path)["SECRET_KEY"]
+    if key == "a" * 64:
+        assert saved == key
+    else:
+        assert saved != key and len(saved) == 64
+    subprocess.run(cmd, env=env, cwd=tmp_path, check=True)
+    assert dotenv_values(path)["SECRET_KEY"] == saved
+
+
+@pytest.mark.parametrize("key", ["", "  ", "change-me-to-random-secret-in-production",
+                                 "change-me-to-something-secret-in-production"])
+def test_invalid_environment_key_fails_closed(tmp_path, key):
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]), SECRET_KEY=key)
+    result = subprocess.run([os.sys.executable, "-c", "import app.config"], cwd=tmp_path,
+                            env=env, capture_output=True, text=True)
+    assert result.returncode and "SECRET_KEY" in result.stderr
+    assert not (tmp_path / ".env").exists()

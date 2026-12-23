@@ -166,7 +166,7 @@ async def test_recompute_fills_and_nulls_snapshots(owner):
         db.add(StarSnap(car_id=1, ts=first - timedelta(hours=1), mileage_km=1))   # до сессий
         db.add(StarSnap(car_id=1, ts=first + timedelta(minutes=20), mileage_km=2))
         db.add(StarSnap(car_id=1, ts=first + timedelta(hours=2), mileage_km=3,
-                        motohours_minutes=9999))                                   # завышено
+                        motohours_minutes=9999, motohours_source="events"))                                   # завышено
         await db.commit()
 
     async with async_session() as db:
@@ -177,3 +177,80 @@ async def test_recompute_fills_and_nulls_snapshots(owner):
         assert rows[2].motohours_minutes == 40
         # Повторный прогон ничего не меняет.
         assert await enginetime.recompute_snapshots(db, 1) == 0
+
+
+@pytest.mark.asyncio
+async def test_native_counter_survives_fallback_and_late_stop(owner):
+    from unittest.mock import AsyncMock
+    from app.database import async_session
+    from app.services.collection import collect_and_store
+
+    client = AsyncMock()
+    client.get_obd_errors.return_value = []
+    t = _ts(_now() - timedelta(hours=4))
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+
+        async def collect(offset, native):
+            client.get_device_data.return_value = {
+                "obd": {"ts": t + offset, "mileage": 12000}, "state": {"motohrs": native}}
+            await collect_and_store(client, db, car)
+
+        await collect(0, 6000)
+        assert "Счётчик StarLine" in (await owner.get("/dashboard")).text
+        client.get_events.return_value = _events((t + 60, START))
+        await collect(3600, None)
+        assert "Журнал событий StarLine" in (await owner.get("/dashboard")).text
+        client.get_events.return_value = _events((t + 60, START), (t + 660, STOP))
+        await collect(7200, None)
+        await collect(7200, None)
+        await collect(10800, 6020)
+        rows = (await db.scalars(select(StarSnap).order_by(StarSnap.ts))).all()
+        assert [r.motohours_minutes for r in rows] == [6000, 6010, 6010, 6020]
+        assert [r.motohours_native for r in rows] == [6000, None, None, 6020]
+        assert rows[1].motohours_calculated == 10
+        assert rows[1].motohours_source == "events"
+        assert rows[3].motohours_source == "native"
+
+
+@pytest.mark.asyncio
+async def test_recompute_beyond_20000_preserves_legacy(owner):
+    from app.database import async_session
+    from sqlalchemy import insert
+
+    base = _now() - timedelta(days=20)
+    async with async_session() as db:
+        db.add(StarSnap(car_id=1, ts=base, motohours_minutes=300, motohours_source="unknown"))
+        db.add(EngineSession(car_id=1, started_at=base, ended_at=base + timedelta(hours=1)))
+        await db.flush()
+        await db.execute(insert(StarSnap), [
+            dict(car_id=1, ts=base + timedelta(minutes=i)) for i in range(1, 20002)
+        ])
+        await db.commit()
+        await enginetime.recompute_snapshots(db, 1)
+        assert await db.scalar(select(StarSnap.motohours_minutes).order_by(StarSnap.ts)) == 300
+        assert await db.scalar(select(StarSnap.motohours_minutes).order_by(StarSnap.ts.desc())) == 360
+
+
+@pytest.mark.asyncio
+async def test_first_native_after_event_history_keeps_service_scale(owner):
+    from unittest.mock import AsyncMock
+    from app.database import async_session
+    from app.services.collection import collect_and_store
+
+    client = AsyncMock()
+    client.get_obd_errors.return_value = []
+    t = _ts(_now() - timedelta(hours=5))
+    client.get_events.return_value = _events((t + 60, START), (t + 660, STOP))
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+        db.add(StarSnap(car_id=1, ts=enginetime._ts_to_dt(t), mileage_km=100))
+        await db.commit()
+        for hour, native in enumerate([None, 6000, 6030], start=1):
+            client.get_device_data.return_value = {
+                "obd": {"ts": t + hour * 3600, "mileage": 110}, "state": {"motohrs": native}}
+            await collect_and_store(client, db, car)
+        await enginetime.recompute_snapshots(db, 1)
+        rows = (await db.scalars(select(StarSnap).order_by(StarSnap.ts))).all()
+        assert [r.motohours_native for r in rows] == [None, None, 6000, 6030]
+        assert [r.motohours_minutes for r in rows] == [None, 10, 10, 40]

@@ -1,16 +1,23 @@
 """Страница «Отчёты»: пробег по месяцам, расходы на топливо и цена литра."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import pytest
 
 from app.models.car import FuelFill
 
 
+REPORT_NOW = datetime(2026, 3, 15, 12)
+
+
+@pytest.fixture(autouse=True)
+def fixed_clock(monkeypatch):
+    monkeypatch.setattr("app.routers.reports.naive_utcnow", lambda: REPORT_NOW)
+
+
 def _fill(days_ago: float, volume: float, price: float | None, status: str = "done"):
     return FuelFill(
         car_id=1,
-        detected_at=(datetime.now(timezone.utc).replace(tzinfo=None)
-                     - timedelta(days=days_ago)).replace(microsecond=0),
+        detected_at=REPORT_NOW - timedelta(days=days_ago),
         prev_litres=10.0,
         new_litres=10.0 + volume,
         volume_litres=volume,
@@ -48,7 +55,7 @@ async def test_dashboard_no_longer_has_charts_or_last_records(owner):
 async def test_fuel_report_sums_costs_per_month(owner):
     from app.database import async_session
 
-    today = datetime.now(timezone.utc).replace(tzinfo=None)
+    today = REPORT_NOW
     async with async_session() as db:
         db.add(_fill(1, 40.0, 60.0))    # текущий месяц: 2400
         db.add(_fill(2, 30.0, 62.0))    # текущий месяц: 1860
@@ -91,3 +98,22 @@ async def test_fuel_report_respects_window(owner):
     payload = (await owner.get("/api/reports/fuel?days=365")).json()
     assert sum(item["cost"] for item in payload["months"]) == 500.0
     assert len(payload["prices"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_mileage_chart_uses_distance_not_daily_extrema(owner):
+    import re
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("Node.js required")
+    page = (await owner.get("/reports")).text
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", page, re.S) if "mileageByMonth" in s)
+    subprocess.run(["node", "-e", "const document = {addEventListener(){}};\n" + script + """
+        const months = mileageByMonth([
+            {d:'2026-01-31', mileage_min:10000, mileage_max:10000, distance_km:0},
+            {d:'2026-02-01', mileage_min:10045, mileage_max:10045, distance_km:45},
+            {d:'2026-02-02', mileage_min:10055, mileage_max:10055, distance_km:10}
+        ]);
+        if (months['2026-01'] !== 0 || months['2026-02'] !== 55) throw Error('distance');
+    """], check=True)

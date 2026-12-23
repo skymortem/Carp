@@ -8,7 +8,7 @@ import app.models.user  # noqa: F401
 from app.database import Base
 from app.migrations import BASELINE_REVISION, run_migrations
 
-HEAD = "0004_engine_fuel"
+HEAD = "0005_history"
 
 
 def _async_url(tmp_path, name="fresh.db"):
@@ -92,3 +92,30 @@ async def test_migrations_are_idempotent(tmp_path):
 def test_baseline_revision_constant_matches_history():
     """Защита от случайного переименования базовой ревизии: на неё ссылается stamp."""
     assert BASELINE_REVISION == "0001_baseline"
+
+
+def test_upgrade_preserves_unknown_hours_and_restores_latest_service(tmp_path):
+    from alembic import command
+    from app.migrations import alembic_config
+
+    config = alembic_config(_async_url(tmp_path))
+    command.upgrade(config, "0004_engine_fuel")
+    engine = create_engine(_sync_url(tmp_path))
+    with engine.begin() as conn:
+        for sql in [
+            "INSERT INTO users (id,email,username,hashed_password) VALUES (1,'a','b','c')",
+            "INSERT INTO cars (id,user_id,name) VALUES (1,1,'car')",
+            "INSERT INTO star_snaps (car_id,ts,motohours_minutes) VALUES (1,'2025-01-01',6000)",
+            "INSERT INTO service_plans (id,car_id,name,last_date) VALUES (1,1,'Oil','2025-01-01')",
+            "INSERT INTO service_logs (car_id,plan_id,plan_name,done_at,mileage_km,motohours) "
+            "VALUES (1,1,'Oil','2025-03-01',10000,6000)",
+        ]:
+            conn.execute(text(sql))
+    command.upgrade(config, "head")
+    command.check(config)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT motohours_minutes, motohours_native, motohours_source "
+                                 "FROM star_snaps")).one() == (6000, None, "unknown")
+        assert conn.execute(text("SELECT last_date, last_mileage_km, last_motohours "
+                                 "FROM service_plans")).one() == ('2025-03-01', 10000, 6000)
+    engine.dispose()

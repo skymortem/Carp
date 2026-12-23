@@ -9,16 +9,26 @@ sys.path.insert(0, str(ROOT))
 _sandbox = tempfile.TemporaryDirectory(prefix='carp-tests-')
 os.environ['SECRET_KEY'] = 'test-only-secret-key-with-at-least-32-characters'
 os.environ['DATABASE_URL'] = 'sqlite+aiosqlite:///' + _sandbox.name + '/test.db'
-for key in ('STARLINE_APP_ID', 'STARLINE_APP_SECRET', 'STARLINE_LOGIN', 'STARLINE_PASSWORD'):
+for key in ('STARLINE_APP_ID', 'STARLINE_APP_SECRET', 'STARLINE_LOGIN', 'STARLINE_PASSWORD',
+            'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'):
     os.environ[key] = ''
 
+import pytest
 import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, AsyncHTTPTransport
 from app.main import app
 from app.database import engine, Base, async_session
 from app.models.user import User
 from app.models.car import Car
 from app.services.auth import create_jwt, hash_password
+
+
+@pytest.fixture(autouse=True)
+def block_external_http(monkeypatch):
+    async def blocked(self, request):
+        pytest.fail(f"Unexpected external request to {request.url.host}")
+
+    monkeypatch.setattr(AsyncHTTPTransport, "handle_async_request", blocked)
 
 
 @pytest_asyncio.fixture

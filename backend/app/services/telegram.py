@@ -23,15 +23,15 @@ logger = logging.getLogger(__name__)
 
 API_URL = "https://api.telegram.org/bot{token}/{method}"
 OFFSET_KEY = "telegram_offset"
-HANDLER: Optional[Callable[[str, str], Awaitable[str]]] = None
+HANDLER: Optional[Callable[..., Awaitable[str]]] = None
 
 
 class TelegramError(Exception):
     """Telegram недоступен или вернул ошибку."""
 
 
-def set_handler(handler: Callable[[str, str], Awaitable[str]]) -> None:
-    """Зарегистрировать обработчик текста: (text, chat_id) -> ответ."""
+def set_handler(handler: Callable[..., Awaitable[str]]) -> None:
+    """Зарегистрировать обработчик текста и контекста ответа."""
     global HANDLER
     HANDLER = handler
 
@@ -46,24 +46,26 @@ async def _call(method: str, **params):
         payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise TelegramError("Telegram недоступен или вернул некорректный ответ") from exc
+    if not isinstance(payload, dict):
+        raise TelegramError("Некорректный ответ Telegram")
     if not payload.get("ok"):
         raise TelegramError(f"Telegram: {payload.get('description', 'ошибка запроса')}")
     return payload.get("result")
 
 
-async def send_message(text: str, chat_id: Optional[str] = None) -> bool:
-    """Отправить сообщение владельцу. Молча пропускает, если бот не настроен."""
+async def send_message(text: str, chat_id: Optional[str] = None) -> Optional[int]:
+    """Вернуть message_id доставленного сообщения либо None при сбое."""
     target = chat_id or settings.telegram_chat_id
     if not settings.telegram_bot_token or not target:
         logger.info("Telegram не настроен — сообщение не отправлено: %s", text.splitlines()[0])
-        return False
+        return None
     try:
-        await _call("sendMessage", chat_id=target, text=text,
-                    parse_mode="HTML", disable_web_page_preview=True)
-        return True
+        result = await _call("sendMessage", chat_id=target, text=text,
+                             parse_mode="HTML", disable_web_page_preview=True)
+        return result.get("message_id") if isinstance(result, dict) else None
     except TelegramError as exc:
         logger.warning("Не удалось отправить сообщение в Telegram: %s", exc)
-        return False
+        return None
 
 
 async def _load_offset() -> int:
@@ -109,7 +111,9 @@ async def _handle_update(update: dict) -> None:
     if HANDLER is None:
         return
     try:
-        reply = await HANDLER(text, chat_id)
+        reply_to = message.get("reply_to_message") or {}
+        reply = await HANDLER(text, chat_id, message_id=message.get("message_id"),
+                              reply_to_id=reply_to.get("message_id"))
     except Exception:
         logger.exception("Ошибка обработки сообщения Telegram")
         reply = "Что-то сломалось на стороне Carp, попробуй ещё раз."

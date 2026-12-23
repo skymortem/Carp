@@ -6,6 +6,7 @@
 """
 import asyncio
 import logging
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -17,7 +18,7 @@ from app.services.starline import StarLineClient, StarLineError
 
 logger = logging.getLogger(__name__)
 
-save_lock = asyncio.Lock()
+collection_locks = defaultdict(asyncio.Lock)
 
 # Поля, которые не участвуют в проверке «такой снимок уже был»: погода
 # приходит из другого источника и меняется сама по себе, моточасы —
@@ -38,7 +39,10 @@ def _as_naive_utc(value) -> Optional[datetime]:
         return None
     if timestamp <= 0:
         return None
-    return datetime.fromtimestamp(timestamp, tz=timezone.utc).replace(tzinfo=None)
+    try:
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc).replace(tzinfo=None)
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 async def collect_full(client, device_id: str) -> tuple[dict, dict]:
@@ -71,20 +75,27 @@ async def collect_snapshot(client, device_id):
     return snapshot
 
 
-async def save_snapshot(db, car_id, snapshot):
+async def save_snapshot(db, car_id, snapshot, *, reference=None):
     comparable = {k: v for k, v in snapshot.items() if k not in DEDUPE_IGNORED}
-    async with save_lock:
-        existing = await db.scalar(select(StarSnap).where(
-            StarSnap.car_id == car_id,
-            *(getattr(StarSnap, key) == value for key, value in comparable.items())
-        ).limit(1))
-        if existing is not None:
-            return existing
-        snap = StarSnap(car_id=car_id, **snapshot)
-        db.add(snap)
-        await db.commit()
-        await db.refresh(snap)
-        return snap
+    native = snapshot.get("motohours_minutes")
+    query = select(StarSnap).where(
+        StarSnap.car_id == car_id,
+        *(getattr(StarSnap, key) == value for key, value in comparable.items())
+    )
+    if native is not None:
+        query = query.where(StarSnap.motohours_native == native)
+    existing = await db.scalar(query.order_by(StarSnap.id.desc()).limit(1))
+    if existing is not None:
+        return existing
+    snap = StarSnap(car_id=car_id, **snapshot, motohours_native=native,
+                    motohours_source="native" if native is not None else None)
+    if native is not None:
+        reference = reference or await enginetime.native_reference(db, car_id, snap.ts)
+        await enginetime.align_native(db, snap, reference)
+    db.add(snap)
+    await db.flush()
+    await db.refresh(snap)
+    return snap
 
 
 async def sync_obd_errors(db, car_id: int, items: list[dict]) -> None:
@@ -102,7 +113,7 @@ async def sync_obd_errors(db, car_id: int, items: list[dict]) -> None:
 
     for item in items:
         code = str(item.get("error") or "").strip()
-        if not code:
+        if not code or code in seen:
             continue
         seen.add(code)
         description = _describe(item.get("descriptions"))
@@ -132,82 +143,62 @@ async def sync_obd_errors(db, car_id: int, items: list[dict]) -> None:
             row.is_active = False
             row.resolved_at = now
 
-    await db.commit()
 
-
-async def save_device_settings(db, car_id: int, values: dict) -> None:
-    """Сохранить последние прочитанные настройки устройства (одна строка на машину)."""
+async def save_diagnostics(db, car_id: int, extras: dict) -> None:
     row = await db.scalar(select(DeviceSettings).where(DeviceSettings.car_id == car_id))
     if row is None:
         row = DeviceSettings(car_id=car_id)
         db.add(row)
-    row.fetched_at = utcnow_naive()
-    for key, value in values.items():
-        if hasattr(row, key):
+    now = utcnow_naive()
+    row.fetched_at = row.obd_checked_at = row.start_checked_at = now
+    if extras["errors"] is not None:
+        await sync_obd_errors(db, car_id, extras["errors"])
+        row.obd_success_at = now
+    values = extras["r_start"]
+    if any(v is not None for k, v in values.items() if k.endswith("_on")):
+        row.start_success_at = now
+        for key, value in values.items():
             setattr(row, key, value)
-    await db.commit()
-
-
-async def mark_engine_hours(db, client, car, snap, snapshot: dict) -> Optional[int]:
-    """Проставить моточасы снимку: сначала родное значение StarLine, потом расчёт.
-
-    У S96v2 `state.motohrs` всегда null, поэтому основной путь — журнал
-    событий: сессии работы двигателя накапливаются в engine_sessions, а
-    снимок получает суммарную наработку на свой момент времени.
-    """
-    if snapshot.get("motohours_minutes") is not None:
-        return snapshot["motohours_minutes"]
-
-    try:
-        changed, removed = await enginetime.sync_sessions(db, client, car)
-    except StarLineError as exc:
-        logger.info("Журнал событий недоступен, моточасы не обновлены: %s", exc)
-        return None
-    if removed:
-        logger.info("Моточасы: убрано %s сессий раньше точки отсчёта", removed)
-
-    minutes = await enginetime.cumulative_minutes(db, car.id, snap.ts)
-    if minutes is None:
-        return None
-
-    snap.motohours_minutes = minutes
-    snapshot["motohours_minutes"] = minutes
-    await db.commit()
-
-    # Пересчитываем историю, когда появились новые сессии или изменилась
-    # точка отсчёта: иначе старые снимки держат прежние (завышенные) значения.
-    if changed or removed:
-        updated = await enginetime.recompute_snapshots(db, car.id)
-        if updated:
-            logger.info("Моточасы: пересчитано снимков — %s", updated)
-
-    return minutes
 
 
 async def collect_and_store(client, db, car) -> tuple[dict, dict]:
-    """Полный цикл: снимок + моточасы + ошибки OBD + настройки + заправки."""
-    snapshot, extras = await collect_full(client, car.starline_device_id)
+    """Ручной и плановый сбор одной машины выполняются последовательно."""
+    async with collection_locks[car.id]:
+        try:
+            snapshot, extras = await collect_full(client, car.starline_device_id)
+            previous_ts = await db.scalar(
+                select(func.max(StarSnap.ts)).where(StarSnap.car_id == car.id)
+            )
+            events_ok = False
+            reference = None
+            native = snapshot["motohours_minutes"]
+            if native is not None:
+                reference = await enginetime.native_reference(db, car.id, snapshot["ts"])
+            if native is None or (reference and reference.motohours_source == "events"):
+                try:
+                    first_ts = snapshot["ts"] if snapshot.get("mileage_km") is not None else None
+                    await enginetime.sync_sessions(db, client, car, first_ts=first_ts)
+                    events_ok = True
+                except StarLineError as exc:
+                    logger.info("Журнал событий недоступен: %s", exc)
 
-    previous_ts = await db.scalar(
-        select(func.max(StarSnap.ts)).where(StarSnap.car_id == car.id)
-    )
-    snap = await save_snapshot(db, car.id, snapshot)
-    is_new = previous_ts is None or snap.ts is None or snap.ts > previous_ts
+            snap = await save_snapshot(db, car.id, snapshot, reference=reference)
+            if events_ok and native is None:
+                await enginetime.recompute_snapshots(db, car.id, since=snap.ts)
+            snapshot["motohours_minutes"] = snap.motohours_minutes
+            fill = None
+            if previous_ts is None or snap.ts > previous_ts:
+                fill = await fuel.detect_fill(db, car, snapshot)
+            await save_diagnostics(db, car.id, extras)
+            await db.commit()
+        except (Exception, asyncio.CancelledError):
+            await db.rollback()
+            raise
 
-    await mark_engine_hours(db, client, car, snap, snapshot)
-
-    fill = None
-    if is_new:
-        fill = await fuel.detect_fill(db, car, snapshot)
-        if fill is not None and fill.asked_at is None:
-            await fuel.ask_next_price(db, fill)
-
-    if extras.get("errors") is not None:
-        await sync_obd_errors(db, car.id, extras["errors"])
-    if extras.get("r_start"):
-        await save_device_settings(db, car.id, extras["r_start"])
-
-    return snapshot, {"snap": snap, "fuel_fill": fill, **extras}
+        # Сама запись awaiting_price служит очередью. При сбое доставки
+        # следующий сбор повторит вопрос даже при неизменившемся снимке.
+        await fuel.ask_next_price(db)
+        return snapshot, {"snap": snap, "fuel_fill": fill, **extras}
 
 
 def _describe(raw) -> Optional[str]:

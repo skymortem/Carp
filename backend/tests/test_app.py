@@ -138,3 +138,28 @@ async def test_application_lifespan(client):
         assert (await client.get('/login')).status_code == 200
     await asyncio.sleep(0)
     assert not scheduler.running
+
+
+@pytest.mark.asyncio
+async def test_backdated_service_uses_historical_readings_and_latest_log(owner):
+    pid = (await owner.post('/service-plan/add', json=dict(
+        name="Oil", interval_km=10000, interval_motohours=250, interval_months=12))).json()['id']
+    async with async_session() as db:
+        db.add_all([StarSnap(car_id=1, ts=datetime(2025, 1, 1, 15), mileage_km=5000, motohours_minutes=3000),
+                    StarSnap(car_id=1, ts=datetime(2025, 5, 1), mileage_km=15000, motohours_minutes=9000)])
+        await db.commit()
+    for km in (9900, 10000):
+        r = await owner.post('/service-plan/complete', json=dict(
+            plan_ids=[pid], date="2025-03-01", mileage_km=km, motohours=km//100))
+        assert r.status_code == 200
+    r = await owner.post('/service-plan/complete', json=dict(plan_ids=[pid], date="2025-01-01"))
+    assert r.status_code == 200
+    async with async_session() as db:
+        plan = await db.get(ServicePlan, pid)
+        assert (plan.last_date, plan.last_mileage_km, plan.last_motohours) == (datetime(2025, 3, 1), 10000, 6000)
+        first = await db.scalar(select(ServiceLog).order_by(ServiceLog.done_at))
+        assert (first.mileage_km, first.motohours) == (5000, 3000)
+    assert (await owner.post('/service-plan/complete', json=dict(
+        plan_ids=[pid], date="2024-12-01"))).status_code == 422
+    history = (await owner.get('/service-plan/history')).json()
+    assert [entry["mileage_km"] for entry in history] == [10000, 9900, 5000]

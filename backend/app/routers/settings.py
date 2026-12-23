@@ -95,4 +95,4 @@ async def send_test(user: User = Depends(get_current_user_from_cookie)):
     sent = await telegram.send_message(
         "🚗 Carp на связи. Здесь будут вопросы про цену литра после заправки."
     )
-    return {"ok": sent, "detail": None if sent else "Telegram не принял сообщение"}
+    return {"ok": bool(sent), "detail": None if sent else "Telegram не принял сообщение"}

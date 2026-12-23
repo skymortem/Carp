@@ -63,6 +63,7 @@ async def test_sync_obd_errors_keeps_history(owner):
              "error_ts": 1700000000},
             {"error": "P0300", "descriptions": "Пропуски зажигания", "warning_level": 1},
         ])
+        await db.commit()
 
     async with async_session() as db:
         rows = (await db.execute(select(ObdError).where(ObdError.car_id == 1))).scalars().all()
@@ -80,6 +81,7 @@ async def test_sync_obd_errors_keeps_history(owner):
             {"error": "P0171", "descriptions": ["Бедная смесь"]},
             {"error": "P0420", "descriptions": ["Катализатор"]},
         ])
+        await db.commit()
 
     async with async_session() as db:
         rows = (await db.execute(select(ObdError).where(ObdError.car_id == 1))).scalars().all()
@@ -92,6 +94,7 @@ async def test_sync_obd_errors_keeps_history(owner):
     # закрытой, появилась новая активная (так даты каждого случая не теряются).
     async with async_session() as db:
         await sync_obd_errors(db, 1, [{"error": "P0300", "descriptions": "Пропуски зажигания"}])
+        await db.commit()
     async with async_session() as db:
         rows = (await db.execute(select(ObdError).where(ObdError.car_id == 1, ObdError.code == "P0300"))).scalars().all()
         assert len(rows) == 2
@@ -135,7 +138,8 @@ async def test_dashboard_shows_diagnostics_cards(owner):
         db.add(StarSnap(car_id=1, ts=datetime.now(timezone.utc).replace(tzinfo=None),
                         mileage_km=1000, battery_v=12.4, battery_type="volt",
                         ctemperature=21, etemperature=87, outside_temp=-3))
-        db.add(DeviceSettings(car_id=1, fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        db.add(DeviceSettings(car_id=1, fetched_at=now, start_checked_at=now, start_success_at=now,
                               r_start_active=True, r_start_temp=-3, r_start_temp_on=True,
                               r_start_period_h=8, r_start_period_on=True, r_start_battery_on=True))
         db.add(ObdError(car_id=1, code="P0171", description="Бедная смесь", warning_level=2,
@@ -155,7 +159,8 @@ async def test_autostart_is_enabled_by_condition_flags(owner):
     """Реальный случай S96v2: state.r_start=false, но условия включены."""
     async with async_session() as db:
         db.add(StarSnap(car_id=1, ts=datetime.now(timezone.utc).replace(tzinfo=None), mileage_km=10))
-        db.add(DeviceSettings(car_id=1, fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        db.add(DeviceSettings(car_id=1, fetched_at=now, start_checked_at=now, start_success_at=now,
                               r_start_active=False, r_start_temp=-15, r_start_temp_on=True,
                               r_start_battery=1180, r_start_battery_on=True))
         await db.commit()
@@ -170,7 +175,7 @@ async def test_autostart_is_enabled_by_condition_flags(owner):
 
 
 @pytest.mark.asyncio
-async def test_dashboard_reports_no_errors(owner):
+async def test_settings_alone_do_not_confirm_obd_or_autostart(owner):
     async with async_session() as db:
         db.add(StarSnap(car_id=1, ts=datetime.now(timezone.utc).replace(tzinfo=None), mileage_km=10))
         db.add(DeviceSettings(car_id=1, fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
@@ -178,5 +183,54 @@ async def test_dashboard_reports_no_errors(owner):
         await db.commit()
 
     html = (await owner.get("/dashboard")).text
-    assert "Ошибок нет" in html
-    assert "Выключен" in html
+    assert "Ошибок нет" not in html
+    assert "Выключен" not in html
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("data", [{}, {"obd_errors": None}, {"obd_errors": {}},
+                                  {"obd_errors": [{"error": "P0171"}, {}]}, {"obd_errors": ["P0171"]}])
+async def test_malformed_obd_is_not_empty(data):
+    import httpx
+    api = StarLineClient("id", "secret", "login", "password")
+    api.api_request = AsyncMock(return_value=httpx.Response(200, json={"code": 200, **data}))
+    with pytest.raises(StarLineError):
+        await api.get_obd_errors("car")
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_unknown_failed_recovered_and_stale(owner):
+    from datetime import timedelta
+    from app.models.car import Car
+    from app.services.collection import collect_and_store
+    client = AsyncMock()
+    client.get_device_data.return_value = {"state": {"motohrs": 1}}
+    client.get_obd_errors.side_effect = StarLineError("unavailable")
+    async with async_session() as db:
+        car = await db.get(Car, 1)
+        await collect_and_store(client, db, car)
+        html = (await owner.get("/dashboard")).text
+        assert "Ошибок нет" not in html and "Выключен" not in html
+        assert "Не удалось проверить" in html
+        client.get_obd_errors.side_effect = None
+        client.get_obd_errors.return_value = [{"error": "P0171"}]
+        client.get_device_data.return_value["r_start"] = {"temp": {"has": True, "value": -12}}
+        await collect_and_store(client, db, car)
+        client.get_device_data.return_value.pop("r_start")
+        client.get_obd_errors.side_effect = StarLineError("unavailable")
+        await collect_and_store(client, db, car)
+        html = (await owner.get("/dashboard")).text
+        assert "P0171" in html and "Не удалось проверить" in html and "Выключен" not in html
+        row = await db.scalar(select(DeviceSettings))
+        assert row.r_start_temp == -12
+        client.get_obd_errors.side_effect = None
+        client.get_obd_errors.return_value = []
+        client.get_device_data.return_value["r_start"] = {"temp": {"has": False}}
+        await collect_and_store(client, db, car)
+        html = (await owner.get("/dashboard")).text
+        assert "Ошибок нет" in html and "Выключен" in html and "P0171" not in html
+        await db.refresh(row)
+        row.obd_checked_at = row.obd_success_at = datetime.now(timezone.utc) - timedelta(days=2)
+        await db.commit()
+        html = (await owner.get("/dashboard")).text
+        assert "Ошибок нет" not in html and "Данные устарели" in html

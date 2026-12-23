@@ -108,3 +108,17 @@ async def test_dashboard_renders_freshness_badge(owner):
     # проверяем индикаторы, которые остались на дашборде.
     assert "Моточасы" in html
     assert "Температура" in html
+
+
+@pytest.mark.asyncio
+async def test_distance_across_days_gaps_resets_and_outliers(owner, monkeypatch):
+    monkeypatch.setattr("app.routers.dashboard.naive_utcnow", lambda: datetime(2026, 2, 4))
+    async with async_session() as db:
+        for day, hour, km in [(0, 23, 10000), (1, 1, 10045), (1, 2, None),
+                              (1, 3, 999999), (1, 4, 10060), (1, 5, 0), (1, 6, 10070),
+                              (3, 1, 10), (3, 2, 40)]:
+            db.add(StarSnap(car_id=1, ts=datetime(2026, 1, 31) + timedelta(days=day, hours=hour),
+                            mileage_km=km))
+        await db.commit()
+    points = (await owner.get('/api/series?days=3')).json()['points']
+    assert [(p['d'], p['distance_km']) for p in points] == [('2026-02-01', 70), ('2026-02-03', 30)]

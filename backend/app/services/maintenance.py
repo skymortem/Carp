@@ -7,12 +7,13 @@ from sqlalchemy import select
 from app.models.car import StarSnap
 
 
-async def current_readings(db, car_id):
+async def current_readings(db, car_id, *, before=None):
     values = []
     for column in (StarSnap.mileage_km, StarSnap.motohours_minutes):
-        value = await db.scalar(select(column).where(
-            StarSnap.car_id == car_id, column.isnot(None)
-        ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
+        query = select(column).where(StarSnap.car_id == car_id, column.isnot(None))
+        if before is not None:
+            query = query.where(StarSnap.ts < before)
+        value = await db.scalar(query.order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
         values.append(value)
     return tuple(values)
 

@@ -5,7 +5,7 @@ from typing import Optional
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import desc, func, select
+from sqlalchemy import and_, case, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -15,11 +15,21 @@ from app.routers.settings import dashboard_layout
 from app.models.car import Car, DeviceSettings, EngineSession, FuelFill, ObdError, StarSnap, ServicePlan
 from app.services.auth import get_current_user_from_cookie, maybe_user
 from app.services import health
-from app.services.freshness import car_freshness, naive_utcnow
+from app.services.freshness import car_freshness, describe_freshness, naive_utcnow
 
 from app.services.maintenance import current_readings, plan_status
 
 router = APIRouter(tags=["pages"])
+
+def diagnostic_status(checked, success):
+    if checked is None:
+        return "Нет данных"
+    if checked != success:
+        return "Не удалось проверить"
+    if describe_freshness(success, max(30, settings.collect_interval_minutes))["state"] == "stale":
+        return "Данные устарели"
+    return None
+
 
 def describe_battery(raw_value, raw_type) -> Optional[dict]:
     """АКБ: StarLine отдаёт либо вольты, либо проценты.
@@ -93,6 +103,8 @@ async def dashboard_page(
     fuel_totals = {"count": 0, "litres": 0.0, "cost": 0.0}
     collect_error = None
     engine_since = None
+    engine_source = None
+    obd_status = start_status = "Нет данных"
 
     if car:
         # Дашборд показывает только текущее состояние, поэтому берём один
@@ -128,11 +140,17 @@ async def dashboard_page(
         engine_since = await db.scalar(
             select(func.min(EngineSession.started_at)).where(EngineSession.car_id == car.id)
         )
+        engine_source = await db.scalar(select(StarSnap.motohours_source).where(
+            StarSnap.car_id == car.id, StarSnap.motohours_minutes.isnot(None)
+        ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
         battery = describe_battery(latest.get("battery_v"), latest.get("battery_type")) if latest else None
 
         device_settings = await db.scalar(
             select(DeviceSettings).where(DeviceSettings.car_id == car.id)
         )
+        if device_settings:
+            obd_status = diagnostic_status(device_settings.obd_checked_at, device_settings.obd_success_at)
+            start_status = diagnostic_status(device_settings.start_checked_at, device_settings.start_success_at)
         obd_errors = (await db.execute(
             select(ObdError)
             .where(ObdError.car_id == car.id, ObdError.is_active.is_(True))
@@ -168,8 +186,38 @@ async def dashboard_page(
         motohours_reset_at=getattr(car, "motohours_reset_at", None) if car else None,
         service_plans=service_plans, current_km=current_km, current_mh=current_mh,
         fuel_fills=fuel_fills, fuel_totals=fuel_totals, collect_error=collect_error,
-        engine_since=engine_since,
+        engine_since=engine_since, engine_source=engine_source,
+        obd_status=obd_status, start_status=start_status,
         collect_interval_minutes=settings.collect_interval_minutes))
+
+
+def daily_distances(car_id, since):
+    """Прирост относится к моменту второго замера, включая переход через границу отчёта."""
+    km = StarSnap.mileage_km
+    points = select(StarSnap.id, StarSnap.ts, km.label("km")).where(
+        StarSnap.car_id == car_id, km.isnot(None)
+    ).cte()
+    # Сначала исключаем провалы, затем пики. Иначе после нулевого выброса
+    # последнее нормальное показание перед сбросом выглядит ложным пиком.
+    for low in (True, False):
+        p = points.c
+        order = (p.ts, p.id)
+        n = select(
+            p.id, p.ts, p.km, func.lag(p.km).over(order_by=order).label("prev"),
+            func.lead(p.km).over(order_by=order).label("next"),
+        ).cte().c
+        spike = and_(n.prev.isnot(None), n.next.isnot(None), n.prev <= n.next,
+                     n.km < n.prev if low else n.km > n.next)
+        points = select(n.id, n.ts, n.km).where(~spike).cte()
+    p = points.c
+    delta = p.km - func.lag(p.km).over(order_by=(p.ts, p.id))
+    steps = select(p.ts, delta.label("delta")).cte("steps")
+    # Устойчивое уменьшение счётчика начинает новую серию.
+    d = steps.c.delta
+    day = func.date(steps.c.ts)
+    return select(day.label("day"), func.sum(case((d > 0, d), else_=0)).label("km")).where(
+        steps.c.ts >= since
+    ).group_by(day).subquery()
 
 
 @router.get("/api/series")
@@ -193,16 +241,19 @@ async def series(
         raise HTTPException(status_code=404, detail="Машина не найдена")
 
     since = naive_utcnow() - timedelta(days=days)
+    distance = daily_distances(car.id, since)
     day = func.date(StarSnap.ts).label("d")
     rows = (await db.execute(
         select(
             day,
+            func.max(distance.c.km).label("distance_km"),
             func.min(StarSnap.mileage_km).label("m_min"),
             func.max(StarSnap.mileage_km).label("m_max"),
             func.avg(StarSnap.fuel_litres).label("fuel_avg"),
             func.avg(StarSnap.speed_kmh).label("speed_avg"),
             func.count().label("n"),
         )
+        .select_from(StarSnap).outerjoin(distance, distance.c.day == day)
         .where(StarSnap.car_id == car.id, StarSnap.ts >= since)
         .group_by(day)
         .order_by(day)
@@ -211,6 +262,7 @@ async def series(
     points = [
         {
             "d": row.d,
+            "distance_km": row.distance_km,
             "mileage_min": row.m_min,
             "mileage_max": row.m_max,
             "fuel_avg": round(row.fuel_avg, 2) if row.fuel_avg is not None else None,

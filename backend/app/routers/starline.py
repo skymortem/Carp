@@ -180,8 +180,8 @@ async def connect_to_starline(
         if car.initial_motohours == 0 and snapshot.get("motohours_minutes"):
             car.initial_motohours = snapshot["motohours_minutes"]
 
-        await db.commit()
         await save_snapshot(db, car.id, snapshot)
+        await db.commit()
 
         return {
             "ok": True,
@@ -218,7 +218,7 @@ async def fetch_data(
         await health.clear_error(db)
 
         return {"ok": True, "snap_id": extra["snap"].id,
-                "errors": len(extra.get("errors") or []),
+                "errors": len(extra["errors"]) if extra.get("errors") is not None else None,
                 "fuel_fill": ({"id": extra["fuel_fill"].id, "volume_litres": extra["fuel_fill"].volume_litres}
                               if extra.get("fuel_fill") else None),
                 "data": {

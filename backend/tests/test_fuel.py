@@ -129,3 +129,80 @@ def test_parse_price_variants():
     assert fuel.parse_price("0") is None
     # Сумма чека — не цена литра, такое лучше переспросить.
     assert fuel.parse_price("2515") is None
+
+
+@pytest.mark.parametrize("price", ["-59.90", "−59,90", "цена - 60", "− 50 ₽"])
+def test_negative_prices(price):
+    assert fuel.parse_price(price) is None
+
+
+@pytest.mark.asyncio
+async def test_reply_targets_question_and_deduplicates_updates(owner, monkeypatch):
+    from app.config import settings
+    from app.database import async_session
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(settings, "telegram_chat_id", "1")
+    monkeypatch.setattr(settings, "telegram_bot_token", "test")
+    monkeypatch.setattr(telegram, "HANDLER", fuel.handle_message)
+    call = AsyncMock(side_effect=[{"message_id": i} for i in range(10, 30)])
+    monkeypatch.setattr(telegram, "_call", call)
+    async with async_session() as db:
+        for i, volume in enumerate([25, 20]):
+            fill = FuelFill(car_id=1, volume_litres=volume,
+                            detected_at=_now_naive() - timedelta(days=2-i))
+            db.add(fill)
+            await db.commit()
+            assert await fuel.ask_next_price(db, fill)
+
+    async def reply(text, message_id, question=None):
+        msg = {"text": text, "message_id": message_id, "chat": {"id": 1}}
+        if question:
+            msg["reply_to_message"] = {"message_id": question}
+        await telegram._handle_update({"message": msg})
+
+    await reply("40", 100)  # неоднозначный ответ
+    await reply("62", 101, 11)
+    await reply("62", 101, 11)
+    await reply("63", 102, 11)  # уже закрытая заправка
+    async with async_session() as db:
+        a, b = (await db.scalars(select(FuelFill).order_by(FuelFill.id))).all()
+        assert a.status == "awaiting_price"
+        assert b.total_cost == 1240
+    await reply("/skip", 103, 10)
+    async with async_session() as db:
+        assert (await db.get(FuelFill, 1)).status == "skipped"
+    assert sum("Заправка обнаружена" in c.kwargs["text"] for c in call.call_args_list) == 2
+
+
+@pytest.mark.asyncio
+async def test_plain_reply_replay_does_not_consume_new_fill(owner, monkeypatch):
+    from app.database import async_session
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(telegram, "send_message", AsyncMock(return_value=123))
+    for i in range(2):
+        async with async_session() as db:
+            db.add(FuelFill(car_id=1, detected_at=_now_naive(), volume_litres=10))
+            await db.commit()
+        await fuel.handle_message("60", "1", message_id=100)
+    async with async_session() as db:
+        assert (await db.get(FuelFill, 2)).status == "awaiting_price"
+
+
+@pytest.mark.asyncio
+async def test_old_pending_question_without_message_id_is_reissued_once(owner, monkeypatch):
+    from app.database import async_session
+    from unittest.mock import AsyncMock
+
+    send = AsyncMock(return_value=123)
+    monkeypatch.setattr(telegram, "send_message", send)
+    monkeypatch.setattr(telegram.settings, "telegram_chat_id", "1")
+    async with async_session() as db:
+        db.add(FuelFill(car_id=1, detected_at=_now_naive(), asked_at=_now_naive(), volume_litres=10))
+        await db.commit()
+        assert await fuel.ask_next_price(db)
+        assert not await fuel.ask_next_price(db)
+    send.assert_awaited_once()
+    await fuel.handle_message("60", "1", message_id=124, reply_to_id=123)
+    async with async_session() as db:
+        assert (await db.get(FuelFill, 1)).total_cost == 600

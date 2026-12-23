@@ -24,9 +24,10 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, tuple_
 
 from app.models.car import AppState, EngineSession, StarSnap
+from app.services.starline import StarLineError
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,7 @@ def _baseline_key(car_id: int) -> str:
     return f"engine_baseline_{car_id}"
 
 
-async def baseline(db, car, now: Optional[datetime] = None) -> datetime:
+async def baseline(db, car, now: Optional[datetime] = None, first_ts=None) -> datetime:
     """Дата, с которой считаются моточасы. Выбирается один раз и не сдвигается."""
     now = utc_naive(now or datetime.now(timezone.utc))
     raw = await db.scalar(select(AppState.value).where(AppState.key == _baseline_key(car.id)))
@@ -153,15 +154,16 @@ async def baseline(db, car, now: Optional[datetime] = None) -> datetime:
             StarSnap.car_id == car.id, StarSnap.mileage_km.isnot(None)
         )
     )
+    if first_ts is not None and (first_record is None or utc_naive(first_ts) < utc_naive(first_record)):
+        first_record = first_ts
     moment = max(utc_naive(first_record), floor) if first_record else floor
     moment = moment.replace(microsecond=0)
-    db.add(AppState(key=_baseline_key(car.id), value=moment.isoformat()))
-    await db.commit()
+    await db.merge(AppState(key=_baseline_key(car.id), value=moment.isoformat()))
     logger.info("Моточасы: точка отсчёта для car=%s — %s", car.id, moment)
     return moment
 
 
-async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tuple[int, int]:
+async def sync_sessions(db, client, car, now: Optional[datetime] = None, *, first_ts=None) -> tuple[int, int]:
     """Дотянуть сессии работы двигателя из журнала StarLine.
 
     Возвращает (новых/уточнённых, удалённых). Удаляются сессии раньше точки
@@ -172,7 +174,6 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tupl
         return 0, 0
 
     now = utc_naive(now or datetime.now(timezone.utc))
-    start_point = await baseline(db, car, now)
 
     last_start = await db.scalar(
         select(EngineSession.started_at)
@@ -180,13 +181,22 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tupl
         .order_by(EngineSession.started_at.desc())
         .limit(1)
     )
+    start_point = await baseline(db, car, now, first_ts)
     if last_start is None:
         since = start_point
     else:
         since = max(utc_naive(last_start) - timedelta(seconds=OVERLAP_SECONDS), start_point)
 
     events = await client.get_events(car.starline_device_id, _dt_to_ts(since), _dt_to_ts(now))
-    parsed = sessions_from_events(events)
+    try:
+        # Не применять неполное окно, если время запуска или остановки не читается.
+        parsed = sessions_from_events(events)
+        for start, end in parsed:
+            _ts_to_dt(start)
+            if end is not None:
+                _ts_to_dt(end)
+    except (TypeError, ValueError, OverflowError, OSError) as exc:
+        raise StarLineError("Некорректное событие двигателя") from exc
     start_ts = _dt_to_ts(start_point)
 
     existing = {
@@ -196,7 +206,7 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tupl
         )).scalars().all()
     }
 
-    changed = 0
+    dirty = []
     for start, end in parsed:
         if end is not None and end <= start_ts:
             continue  # сессия целиком до точки отсчёта
@@ -209,11 +219,11 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tupl
             row = EngineSession(car_id=car.id, started_at=started_at, ended_at=ended_at)
             db.add(row)
             existing[started_at] = row
-            changed += 1
+            dirty.append(started_at)
         elif ended_at is not None and (row.ended_at is None or utc_naive(row.ended_at) < ended_at):
             # Сессия была открытой (или закрылась раньше) — журнал уточнил конец.
             row.ended_at = ended_at
-            changed += 1
+            dirty.append(started_at)
 
     removed = await db.execute(
         delete(EngineSession).where(
@@ -222,8 +232,9 @@ async def sync_sessions(db, client, car, now: Optional[datetime] = None) -> tupl
         )
     )
     removed_count = removed.rowcount or 0
-    await db.commit()
-    return changed, removed_count
+    if dirty or removed_count:
+        await recompute_snapshots(db, car.id, since=None if removed_count else min(dirty))
+    return len(dirty), removed_count
 
 
 def total_minutes(sessions: Iterable[EngineSession], until: Optional[datetime] = None,
@@ -242,35 +253,80 @@ async def cumulative_minutes(db, car_id: int, until: Optional[datetime] = None) 
     return int(round(Cumulative(rows).at(until)))
 
 
-async def recompute_snapshots(db, car_id: int, limit: int = 20000) -> int:
-    """Пересчитать motohours_minutes у снимков по актуальным сессиям.
+async def native_reference(db, car_id, ts) -> Optional[StarSnap]:
+    """Шкала ТО задаётся предыдущим счётчиком или, до его появления, журналом."""
+    earlier = select(StarSnap).where(
+        StarSnap.car_id == car_id, StarSnap.ts <= ts, StarSnap.motohours_minutes.isnot(None)
+    ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1)
+    native = await db.scalar(earlier.where(StarSnap.motohours_native.isnot(None)))
+    return native or await db.scalar(earlier)
 
-    Нужен после первой синхронизации и после чистки сессий: история уже
-    накоплена, а колонка либо пустая, либо посчитана по прежней точке отсчёта.
-    Снимки раньше первой сессии остаются пустыми — «0 моточасов» соврал бы
-    сильнее, чем прочерк.
-    """
-    rows = (await db.execute(
-        select(EngineSession).where(EngineSession.car_id == car_id)
-    )).scalars().all()
-    if not rows:
-        return 0
 
+async def align_native(db, snap, reference):
+    """Сохранить исходный счётчик и продолжить существующую шкалу для ТО."""
+    if reference is None or reference.motohours_source == "unknown":
+        return
+    if reference.motohours_native is not None:
+        offset = reference.motohours_minutes - reference.motohours_native
+        snap.motohours_minutes = snap.motohours_native + offset
+    elif reference.motohours_source == "events":
+        # Первый родной счётчик после расчётной истории. Добавляем к прежнему
+        # показанию только работу двигателя между двумя замерами.
+        minutes = await cumulative_minutes(db, snap.car_id, snap.ts)
+        snap.motohours_calculated = minutes
+        increment = (minutes or 0) - (reference.motohours_calculated or 0)
+        snap.motohours_minutes = reference.motohours_minutes + max(0, increment)
+
+
+async def recompute_snapshots(db, car_id: int, *, since=None, batch_size: int = 1000) -> int:
+    """Обновить изменённый участок истории. Транзакцией управляет вызывающий код."""
+    rows = (await db.scalars(select(EngineSession).where(EngineSession.car_id == car_id))).all()
     series = Cumulative(rows)
-    first = series.first
-    snaps = (await db.execute(
-        select(StarSnap).where(StarSnap.car_id == car_id)
-        .order_by(StarSnap.ts).limit(limit)
-    )).scalars().all()
+    query = select(StarSnap).where(StarSnap.car_id == car_id)
+    offset = 0
+    if since is not None:
+        since = utc_naive(since)
+        anchor = await db.scalar(query.where(
+            StarSnap.ts < since, StarSnap.motohours_source.in_(("native", "unknown")),
+            StarSnap.motohours_minutes.isnot(None)
+        ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
+        if anchor:
+            offset = anchor.motohours_minutes - round(series.at(anchor.ts))
+        query = query.where(StarSnap.ts >= since)
 
     updated = 0
-    for snap in snaps:
-        ts = utc_naive(snap.ts)
-        value = None if first is None or ts < first else int(round(series.at(ts)))
-        if snap.motohours_minutes != value:
-            snap.motohours_minutes = value
-            updated += 1
-
-    if updated:
-        await db.commit()
+    cursor = None
+    while True:
+        page = query.order_by(StarSnap.ts, StarSnap.id).limit(batch_size)
+        if cursor:
+            page = page.where(tuple_(StarSnap.ts, StarSnap.id) > cursor)
+        snaps = (await db.scalars(page)).all()
+        if not snaps:
+            break
+        for snap in snaps:
+            ts = utc_naive(snap.ts)
+            minutes = round(series.at(ts)) if series.first and ts >= series.first else None
+            if snap.motohours_native is not None:
+                # При первом появлении счётчика после журнала шкала уже согласована
+                # в save_snapshot. Поздние события не меняют точки привязки ТО.
+                value = snap.motohours_minutes if snap.motohours_minutes is not None else snap.motohours_native
+                source = "native"
+            elif snap.motohours_source == "unknown" and snap.motohours_minutes is not None:
+                value, source = snap.motohours_minutes, "unknown"
+            elif minutes is not None:
+                value, source = minutes + offset, "events"
+            else:
+                value, source = None, None
+            if source in ("native", "unknown"):
+                # К показанию устройства прибавляем только работу ПОСЛЕ замера.
+                offset = value - (minutes or 0)
+            if (snap.motohours_minutes, snap.motohours_source, snap.motohours_calculated) != (value, source, minutes):
+                snap.motohours_minutes = value
+                snap.motohours_source = source
+                snap.motohours_calculated = minutes
+                updated += 1
+        await db.flush()
+        cursor = (snaps[-1].ts, snaps[-1].id)
+        if len(snaps) < batch_size:
+            break
     return updated

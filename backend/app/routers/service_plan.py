@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.user import User
-from app.models.car import Car, ServicePlan
+from app.models.car import Car, ServiceLog, ServicePlan
 from app.services.auth import get_current_user_from_cookie
 
 logger = logging.getLogger(__name__)
@@ -104,13 +104,14 @@ async def complete_plans(
 ):
     """Отметить ТО для выбранных операций с указанным пробегом/моточасами/датой."""
     car = await get_car(user, db)
-    current_km, current_mh = await current_readings(db, car.id)
+    now = datetime.now(timezone.utc)
+    set_date = datetime.combine(body.date, datetime.min.time(), tzinfo=timezone.utc) if body.date else now
+    if set_date > now:
+        raise HTTPException(422, "Дата ТО не может быть в будущем")
+    cutoff = min(now, set_date + timedelta(days=1))
+    current_km, current_mh = await current_readings(db, car.id, before=cutoff)
     set_km = body.mileage_km if body.mileage_km is not None else current_km
     set_mh = body.motohours * 60 if body.motohours is not None else current_mh
-    set_date = (datetime.combine(body.date, datetime.min.time(), tzinfo=timezone.utc)
-                if body.date else datetime.now(timezone.utc))
-    if set_date > datetime.now(timezone.utc):
-        raise HTTPException(422, "Дата ТО не может быть в будущем")
 
     updated = []
     for pid in dict.fromkeys(body.plan_ids):
@@ -122,18 +123,21 @@ async def complete_plans(
             raise HTTPException(404, "Операция ТО не найдена")
         if (plan.interval_km and set_km is None) or (plan.interval_motohours and set_mh is None):
             raise HTTPException(422, "Нет показаний: укажите пробег и моточасы для выбранных интервалов")
-        plan.last_mileage_km = set_km
-        plan.last_motohours = set_mh
-        plan.last_date = set_date
-        updated.append(pid)
-
-        # Запись в историю
-        from app.models.car import ServiceLog
-        log = ServiceLog(
+        db.add(ServiceLog(
             car_id=car.id, plan_id=plan.id, plan_name=plan.name,
             mileage_km=set_km, motohours=set_mh, done_at=set_date,
-        )
-        db.add(log)
+        ))
+        await db.flush()
+        latest = await db.scalar(select(ServiceLog).where(
+            ServiceLog.car_id == car.id, ServiceLog.plan_id == plan.id
+        ).order_by(ServiceLog.done_at.desc(), ServiceLog.id.desc()).limit(1))
+        # У старых планов бывает точка отсчёта без записи в журнале.
+        previous_date = plan.last_date.replace(tzinfo=timezone.utc) if plan.last_date else None
+        if previous_date is None or latest.done_at.replace(tzinfo=timezone.utc) >= previous_date:
+            plan.last_mileage_km = latest.mileage_km
+            plan.last_motohours = latest.motohours
+            plan.last_date = latest.done_at
+        updated.append(pid)
 
     await db.commit()
     return {"ok": True, "updated": updated}
@@ -152,7 +156,6 @@ async def delete_plan(
     plan = result.scalar_one_or_none()
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
-    from app.models.car import ServiceLog
     from sqlalchemy import update
     await db.execute(update(ServiceLog).where(ServiceLog.plan_id == plan.id).values(plan_id=None))
     await db.delete(plan)
@@ -202,9 +205,8 @@ async def get_history(
 ):
     """API: история выполненных ТО."""
     car = await get_car(user, db)
-    from app.models.car import ServiceLog
     result = await db.execute(
-        select(ServiceLog).where(ServiceLog.car_id == car.id).order_by(desc(ServiceLog.done_at)).limit(50)
+        select(ServiceLog).where(ServiceLog.car_id == car.id).order_by(desc(ServiceLog.done_at), desc(ServiceLog.id)).limit(50)
     )
     logs = result.scalars().all()
     return [

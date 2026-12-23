@@ -8,6 +8,7 @@
 проехать, часть заправленного топлива уже сгорела, и разница уровней выйдет
 меньше реальной. Для часового сбора это единицы литров в худшем случае.
 """
+import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -72,13 +73,13 @@ async def detect_fill(db, car, snapshot: dict) -> Optional[FuelFill]:
         select(FuelFill).where(FuelFill.car_id == car.id)
         .order_by(FuelFill.detected_at.desc()).limit(1)
     )
-    if (last is not None and last.status != "done" and last.detected_at is not None
+    if (last is not None and last.status == "awaiting_price" and last.detected_at is not None
             and detected_at - _as_naive(last.detected_at) <= MERGE_WINDOW):
         # Уровень продолжил расти в следующем снимке — это та же заправка.
         base = last.prev_litres if last.prev_litres is not None else prev_value
         last.new_litres = new_value
         last.volume_litres = round(new_value - float(base), 2)
-        await db.commit()
+        await db.flush()
         logger.info("Заправка #%s уточнена: %.1f л", last.id, last.volume_litres)
         return last
 
@@ -91,7 +92,7 @@ async def detect_fill(db, car, snapshot: dict) -> Optional[FuelFill]:
         status="awaiting_price",
     )
     db.add(fill)
-    await db.commit()
+    await db.flush()
     await db.refresh(fill)
     logger.info("Обнаружена заправка #%s: +%.1f л (%.1f → %.1f)",
                 fill.id, fill.volume_litres, prev_value, new_value)
@@ -105,31 +106,34 @@ def _format_fill(fill: FuelFill) -> str:
     return ", ".join(parts)
 
 
+_question_lock = asyncio.Lock()
+
+
 async def ask_next_price(db, fill: Optional[FuelFill] = None) -> bool:
-    """Спросить цену литра по заправке (по умолчанию — по самой старой без цены)."""
-    if fill is None:
-        fill = await pending_question(db)
-    if fill is None:
-        return False
-    text = (
-        "⛽ <b>Заправка обнаружена</b>\n"
-        f"{_format_fill(fill)}\n\n"
-        "Сколько стоил литр? Ответь числом в рублях (например <code>59.90</code>).\n"
-        "Если не хочешь сохранять — <code>/skip</code>."
-    )
-    sent = await telegram.send_message(text)
-    if sent:
+    """Отправить один ещё не доставленный вопрос. Повторяем при следующем сборе."""
+    async with _question_lock:
+        query = select(FuelFill).where(
+            FuelFill.status == "awaiting_price", FuelFill.telegram_question.is_(None)
+        )
+        if fill is not None:
+            query = query.where(FuelFill.id == fill.id)
+        fill = await db.scalar(query.order_by(FuelFill.detected_at, FuelFill.id).limit(1)
+                               .execution_options(populate_existing=True))
+        if fill is None:
+            return False
+        text = (
+            f"⛽ <b>Заправка обнаружена</b> №{fill.id}\n"
+            f"{_format_fill(fill)}\n\n"
+            "Сколько стоил литр? Ответь на это сообщение числом в рублях "
+            "(например <code>59.90</code>). Для пропуска — <code>/skip</code>."
+        )
+        message_id = await telegram.send_message(text)
+        if not message_id:
+            return False
+        fill.telegram_question = f"{settings.telegram_chat_id}:{message_id}"
         fill.asked_at = _now()
         await db.commit()
-    return sent
-
-
-async def pending_question(db) -> Optional[FuelFill]:
-    """Самая старая заправка, по которой ещё нужна цена."""
-    return await db.scalar(
-        select(FuelFill).where(FuelFill.status == "awaiting_price")
-        .order_by(FuelFill.detected_at).limit(1)
-    )
+        return True
 
 
 def parse_price(text: str) -> Optional[float]:
@@ -140,7 +144,7 @@ def parse_price(text: str) -> Optional[float]:
     """
     cleaned = (text or "").replace(",", ".").replace("\u00a0", " ")
     match = re.search(r"\d+(?:\.\d+)?", cleaned)
-    if not match:
+    if not match or cleaned[:match.start()].rstrip().endswith(("-", "−", "–", "—")):
         return None
     try:
         value = float(match.group())
@@ -151,17 +155,27 @@ def parse_price(text: str) -> Optional[float]:
     return round(value, 2)
 
 
-async def handle_message(text: str, chat_id: str) -> str:
-    """Обработчик ответов Telegram-бота."""
+async def handle_message(text: str, chat_id: str, *, message_id=None, reply_to_id=None) -> str:
+    """Явный ответ относится только к исходному вопросу. Без привязки нужна одна заправка."""
     from app.database import async_session
 
     command = (text or "").strip().lower()
     async with async_session() as db:
-        fill = await pending_question(db)
-        if fill is None:
-            if command in ("/fuel", "/fills", "/start", "/help"):
-                return await _summary(db)
-            return "Сейчас нет заправок, по которым нужна цена. /help — что умею."
+        if command in ("/fuel", "/fills", "/start", "/help"):
+            return await _summary(db)
+        answer = f"{chat_id}:{message_id}" if message_id is not None else None
+        if answer and await db.scalar(select(FuelFill.id).where(FuelFill.telegram_answer == answer)):
+            return ""
+        query = select(FuelFill).where(FuelFill.status == "awaiting_price")
+        if reply_to_id is not None:
+            query = query.where(FuelFill.telegram_question == f"{chat_id}:{reply_to_id}")
+        candidates = (await db.scalars(query.limit(2))).all()
+        if not candidates:
+            return "Для этого ответа нет открытого вопроса о цене."
+        if len(candidates) > 1:
+            return "Есть несколько заправок. Ответь на сообщение нужной заправки."
+        fill = candidates[0]
+        fill.telegram_answer = answer
 
         if command in ("/skip", "skip", "пропустить"):
             fill.status = "skipped"

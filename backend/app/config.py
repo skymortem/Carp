@@ -1,5 +1,9 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import logging
+import os
+import secrets
 from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -7,7 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./carp.db"
 
     # JWT для веб-аутентификации
-    secret_key: str = "change-me-to-something-secret-in-production"
+    secret_key: str = ""
     jwt_algorithm: str = "HS256"
     # Сессия на 30 дней: приложение с экрана «Домой» на iOS не делит cookie
     # с Safari, и суточная кука означала вход заново каждый день.
@@ -41,9 +45,9 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+
 def persist_settings(values: dict[str, str]):
     """Атомарно обновить локальный .env; файл доступен только владельцу."""
-    import os
     import tempfile
     from pathlib import Path
     from dotenv import set_key
@@ -65,6 +69,11 @@ def persist_settings(values: dict[str, str]):
             os.unlink(temporary)
 
 
-if not settings.secret_key or settings.secret_key == 'change-me-to-something-secret-in-production':
-    import secrets
-    persist_settings({'secret_key': secrets.token_hex(32)})
+_PLACEHOLDERS = {"change-me-to-something-secret-in-production",
+                 "change-me-to-random-secret-in-production"}
+if not settings.secret_key.strip() or settings.secret_key.strip() in _PLACEHOLDERS:
+    if any(key.lower() == "secret_key" for key in os.environ):
+        raise RuntimeError("Укажите уникальный SECRET_KEY в окружении или удалите переменную для автогенерации")
+    if settings.secret_key.strip() in _PLACEHOLDERS:
+        logging.getLogger(__name__).warning("Заменён шаблонный SECRET_KEY. Войдите в Carp повторно.")
+    persist_settings({"secret_key": secrets.token_hex(32)})

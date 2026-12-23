@@ -59,7 +59,12 @@
         <div class="card">
             <h2>{{ icon('timer') }} Моточасы</h2>
             <strong x-text="motohoursDisplay"></strong>
-            <p class="source">Журнал событий StarLine{% if engine_since %} · с {{ engine_since.strftime('%d.%m.%Y') }}{% endif %}</p>
+            <p class="source">
+                {% if engine_source == 'native' %}Счётчик StarLine
+                {% elif engine_source == 'events' %}Журнал событий StarLine{% if engine_since %} · с {{ engine_since.strftime('%d.%m.%Y') }}{% endif %}
+                {% elif current_mh is not none %}Источник неизвестен
+                {% else %}Нет данных{% endif %}
+            </p>
         </div>
         <div class="card">
             <h2>{{ icon('power') }} Двигатель</h2>
@@ -100,19 +105,20 @@
                 <p><code class="danger">{{ e.code }}</code> {{ e.description or '' }}</p>
                 {% endfor %}
             </details>
-            {% elif device_settings %}
-            <strong class="good">Ошибок нет</strong><p>При последнем сборе</p>
-            {% else %}
-            <strong>—</strong><p>Нет данных</p>
+            {% elif not obd_status %}
+            <strong class="good">Ошибок нет</strong><p>При последней проверке</p>
             {% endif %}
+            {% if obd_status %}<p class="warn">{{ obd_status }}</p>{% endif %}
         </div>
         <div class="card">
             <h3>{{ icon('settings-2') }} Автозапуск</h3>
-            {% if device_settings %}
+            {% if start_status %}<p class="warn">{{ start_status }}</p>{% endif %}
+            {% if device_settings and device_settings.start_success_at %}
             {% set enabled = device_settings.r_start_temp_on or device_settings.r_start_period_on
                              or device_settings.r_start_battery_on or device_settings.r_start_cron_on %}
-            <strong class="{{ 'good' if enabled }}">{{ 'Включён' if enabled else 'Выключен' }}</strong>
-            {% if device_settings.r_start_active %}<p class="good">двигатель запущен автозапуском</p>{% endif %}
+            {% if start_status %}<p>Последние настройки</p>
+            {% else %}<strong class="{{ 'good' if enabled }}">{{ 'Включён' if enabled else 'Выключен' }}</strong>{% endif %}
+            {% if not start_status and device_settings.r_start_active %}<p class="good">двигатель запущен автозапуском</p>{% endif %}
             {% set conditions = [] %}
             {% if device_settings.r_start_temp_on and device_settings.r_start_temp is not none %}
                 {% set _ = conditions.append('по температуре ' ~ device_settings.r_start_temp ~ ' °C') %}
@@ -129,8 +135,6 @@
                 {% set _ = conditions.append('по расписанию') %}
             {% endif %}
             {% for condition in conditions %}<p>{{ condition }}</p>{% else %}<p>Условия не заданы</p>{% endfor %}
-            {% else %}
-            <strong>—</strong><p>Нет настроек</p>
             {% endif %}
         </div>
     </section>

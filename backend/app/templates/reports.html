@@ -80,14 +80,13 @@
         return response.json();
     }
 
-    // Пробег: суммируем суточные приросты (max - min внутри дня), а не
-    // «последний минус первый» — так пропуски сбора не занижают месяц.
+    // Сервер относит прирост к дате второго показания (UTC).
     function mileageByMonth(points) {
         const months = {};
         for (const point of points) {
-            if (point.mileage_max == null || point.mileage_min == null) continue;
+            if (point.distance_km == null) continue;
             const key = point.d.slice(0, 7);
-            months[key] = (months[key] || 0) + (point.mileage_max - point.mileage_min);
+            months[key] = (months[key] || 0) + point.distance_km;
         }
         return months;
     }

@@ -58,7 +58,7 @@
     </dialog>
     <dialog x-ref="complete" class="card" aria-labelledby="complete-title">
         <h2 id="complete-title">Пройти ТО</h2>
-        <p>Выберите операции. Если оставить поля пустыми, Carp подставит текущую дату и последние показания.</p>
+        <p>Выберите операции. По умолчанию используется сегодняшняя дата. Пустые показания берутся из последнего доступного снимка на выбранную дату (UTC).</p>
         <form @submit.prevent="submitComplete()">
             <div class="checklist">
                 {% for p in plans %}
@@ -66,8 +66,8 @@
                 {% endfor %}
             </div>
             <div class="fields">
-                <label>Пробег (км)<input type="number" min="0" x-model="complete.mileage_km" class="input" placeholder="Текущий"></label>
-                <label>Моточасы (ч)<input type="number" min="0" x-model="complete.motohours" class="input" placeholder="Текущие"></label>
+                <label>Пробег (км)<input type="number" min="0" x-model="complete.mileage_km" class="input" placeholder="На дату ТО"></label>
+                <label>Моточасы (ч)<input type="number" min="0" x-model="complete.motohours" class="input" placeholder="На дату ТО"></label>
                 <label>Дата<input type="date" x-model="complete.date" class="input"></label>
             </div>
             <div class="actions">

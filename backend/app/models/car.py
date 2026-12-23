@@ -67,7 +67,10 @@ class StarSnap(Base):
     is_armed = Column(Boolean, nullable=True)            # state.arm
     ctemperature = Column(Float, nullable=True)          # common.ctemp
     etemperature = Column(Float, nullable=True)          # common.etemp
-    motohours_minutes = Column(Integer, nullable=True)   # state.motohrs
+    motohours_minutes = Column(Integer, nullable=True)  # показание для ТО и дашборда
+    motohours_native = Column(Integer, nullable=True)  # исходное state.motohrs
+    motohours_calculated = Column(Integer, nullable=True)  # от начала журнала Carp
+    motohours_source = Column(String, nullable=True)  # native, events, unknown (до 0005)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -147,6 +150,12 @@ class DeviceSettings(Base):
     car_id = Column(Integer, ForeignKey("cars.id"), nullable=False, index=True, unique=True)
     fetched_at = Column(DateTime(timezone=True), nullable=False)
 
+    # Последняя попытка и последний валидный ответ отдельно для каждого источника.
+    obd_checked_at = Column(DateTime(timezone=True))
+    obd_success_at = Column(DateTime(timezone=True))
+    start_checked_at = Column(DateTime(timezone=True))
+    start_success_at = Column(DateTime(timezone=True))
+
     # data.r_start.<условие> = {has: bool, value: int}
     # state.r_start: «двигатель СЕЙЧАС запущен автозапуском», а не «автозапуск включён»;
     # включённость задают флаги r_start_*_on (data.r_start.<условие>.has).
@@ -213,6 +222,8 @@ class FuelFill(Base):
     status = Column(String, nullable=False, default="awaiting_price")
     asked_at = Column(DateTime(timezone=True), nullable=True)
     answered_at = Column(DateTime(timezone=True), nullable=True)
+    telegram_question = Column(String, nullable=True)  # chat_id:message_id
+    telegram_answer = Column(String, nullable=True)
 
     car = relationship("Car", backref="fuel_fills")
 

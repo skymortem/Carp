@@ -199,7 +199,12 @@ class StarLineClient:
         if isinstance(data, dict) and data.get("code") not in (None, 200):
             raise StarLineError("StarLine не вернул ошибки OBD")
         items = data.get("obd_errors") if isinstance(data, dict) else None
-        return [item for item in (items or []) if isinstance(item, dict)]
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("error"), str)
+            or not item["error"].strip() for item in items
+        ):
+            raise StarLineError("Неполный список ошибок OBD")
+        return items
 
     # ── События устройства (для подсчёта моточасов) ─────────────────
 
@@ -356,7 +361,7 @@ class StarLineClient:
                     value = int(raw_value)
                 except (TypeError, ValueError):
                     value = None
-            return bool(raw.get("has")), value
+            return flag(raw.get("has")), value
 
         def flag(raw) -> bool | None:
             if raw in (True, 1, '1'):
