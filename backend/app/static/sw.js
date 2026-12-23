@@ -9,11 +9,11 @@
  * и на общем устройстве они не должны оставаться в кеше после выхода.
  */
 
-const CACHE = 'carp-static-v2';
+const CACHE = 'carp-static-v3';
 const PRECACHE = [
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
-  '/static/icons/apple-touch-icon.png',
+  '/static/icons/apple-touch-icon.png?v=2',
   '/static/offline.html',
 ];
 

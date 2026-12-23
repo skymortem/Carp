@@ -4,6 +4,8 @@
 scope ограничится /static/ и Safari/Chrome не предложат установку.
 """
 import json
+import re
+import struct
 
 import pytest
 
@@ -50,6 +52,19 @@ async def test_icons_and_favicon_are_available(client):
     ):
         response = await client.get(path)
         assert response.status_code == 200, path
+
+
+@pytest.mark.asyncio
+async def test_ios_icon_matches_home_screen_size_and_precache(client):
+    html = (await client.get("/")).text
+    link = re.search(r'<link rel="apple-touch-icon" sizes="180x180" href="([^"]+)"', html)
+    assert link
+    url = link.group(1)
+    assert url in (await client.get("/sw.js")).text
+    icon = await client.get(url)
+    assert icon.headers["content-type"] == "image/png"
+    assert icon.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack_from(">II", icon.content, 16) == (180, 180)
 
 
 @pytest.mark.asyncio

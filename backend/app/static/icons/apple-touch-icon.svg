@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>Carp</title>
+  <defs>
+    <linearGradient id="sky" x2="0.24" y2="1">
+      <stop stop-color="#4099ff"/>
+      <stop offset=".47" stop-color="#104cc7"/>
+      <stop offset="1" stop-color="#070e2c"/>
+    </linearGradient>
+    <radialGradient id="dial" cx=".5" cy=".57" r=".74">
+      <stop stop-color="#084cb5"/>
+      <stop offset=".46" stop-color="#041848"/>
+      <stop offset=".81" stop-color="#04133a" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#04133a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="1" x2=".8" y2="0">
+      <stop stop-color="#1654ff"/>
+      <stop offset=".33" stop-color="#199eff"/>
+      <stop offset=".72" stop-color="#55e4ff"/>
+      <stop offset="1" stop-color="#efffff"/>
+    </linearGradient>
+    <linearGradient id="idle" x2=".3" y2="1">
+      <stop stop-color="#529cff"/>
+      <stop offset="1" stop-color="#1847bc"/>
+    </linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x2="0" y1="45" y2="205">
+      <stop stop-color="white" stop-opacity=".85"/>
+      <stop offset=".32" stop-color="white" stop-opacity=".32"/>
+      <stop offset=".75" stop-color="#d5faff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#97bfff" stop-opacity=".48"/>
+    </linearGradient>
+    <linearGradient id="hub" x2=".24" y2="1">
+      <stop stop-color="#06205c"/>
+      <stop offset="1" stop-color="#287dff"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="1" y2=".6">
+      <stop stop-color="#f8fdff"/>
+      <stop offset=".5" stop-color="#cee8ff"/>
+      <stop offset="1" stop-color="#74adff"/>
+    </linearGradient>
+    <filter id="blur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <path id="arc" d="M58.37 191.97 A85 85 0 0 1 161.21 65.76"/>
+    <path id="tail" d="M207.36 110.54 A85 85 0 0 1 197.63 191.97"/>
+    <path id="needle" d="M111.2 128.2 Q115 124.5 122 120 L208 62 Q213 59 210 64 L152 150 Q147.5 157 143.8 160.8 A23.05 23.05 0 0 1 111.2 128.2Z"/>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#sky)"/>
+  <rect width="256" height="256" fill="url(#dial)"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke-width="26" filter="url(#blur)" opacity=".55">
+      <use xlink:href="#arc" stroke="#009dff"/>
+      <use xlink:href="#tail" stroke="#1057fd"/>
+    </g>
+    <g stroke-width="26">
+      <use xlink:href="#arc" stroke="url(#rim)"/>
+      <use xlink:href="#tail" stroke="url(#idle)"/>
+    </g>
+    <path stroke="url(#glass)" stroke-width="1.7" d="M48.5 198.9 A97 97 0 0 1 166 54.7 A12 12 0 0 1 156.5 76.8 A73 73 0 0 0 68.2 185.2 A12 12 0 0 1 48.5 198.9Z M218.6 106.3 A97 97 0 0 1 207.5 198.9 A12 12 0 0 1 187.8 185.2 A73 73 0 0 0 196.2 115.1 A12 12 0 0 1 218.6 106.3Z"/>
+    <g stroke="#c3ebff" stroke-width="6">
+      <path d="M128 85v10 M69 144h10 M177 144h10"/>
+      <path d="M98.5 92.9l3.5 6 M76.9 114.5l6 3.5 M76.9 173.5l6-3.5 M179.1 173.5l-6-3.5" opacity=".62"/>
+    </g>
+  </g>
+
+  <use xlink:href="#needle" transform="translate(0 6)" fill="#000c2a" filter="url(#blur)"/>
+  <use xlink:href="#needle" fill="url(#steel)"/>
+  <path d="M111.2 128.2 Q115 124.5 122 120 L208 62 Q211 60 211 61 L111.2 160.8 A23.05 23.05 0 0 1 111.2 128.2Z" fill="white"/>
+  <circle cx="127.5" cy="144.5" r="9" fill="url(#hub)" stroke="#efffff" stroke-width="1.5"/>
+</svg>
