@@ -2,7 +2,7 @@
 {% block title %}Дашборд — Carp{% endblock %}
 {% set visual = layout == 'vehicle' %}
 {% block head %}
-{% if visual %}<link rel="stylesheet" href="/static/vehicle.css">{% endif %}
+{% if visual %}<link rel="stylesheet" href="{{ assets['vehicle.css'] }}">{% endif %}
 {% endblock %}
 {% block content %}
 <div x-data="dashboard()">

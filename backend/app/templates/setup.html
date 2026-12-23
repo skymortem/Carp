@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Настройки — Carp{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/appearance.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ assets['appearance.css'] }}">{% endblock %}
 {% block content %}
 <div x-data="setup()" class="settings">
     <h1>Настройки</h1>

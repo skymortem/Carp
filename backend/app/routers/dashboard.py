@@ -1,8 +1,6 @@
 from datetime import timedelta, timezone
-from pathlib import Path
 from typing import Optional
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import and_, case, desc, func, select
@@ -17,6 +15,7 @@ from app.services.auth import get_current_user_from_cookie, maybe_user
 from app.services import health
 from app.services.freshness import describe_freshness, naive_utcnow
 from app.services.maintenance import current_readings, upcoming_services
+from app.templating import render
 
 router = APIRouter(tags=["pages"])
 
@@ -55,18 +54,6 @@ def describe_battery(raw_value, raw_type) -> Optional[dict]:
     if str(raw_type or "").lower() == "percent" or value > 20:
         return {"value": int(round(value)), "unit": "%", "low": value < 30, "kind": "percent"}
     return {"value": round(value, 1), "unit": "В", "low": value < 11.8, "kind": "volt"}
-
-
-templates_dir = Path(__file__).resolve().parent.parent / "templates"
-jinja_env = Environment(
-    loader=FileSystemLoader(str(templates_dir)),
-    autoescape=select_autoescape(["html", "xml"]),
-)
-
-
-def render(name: str, request: Request, **context) -> str:
-    template = jinja_env.get_template(name)
-    return template.render(request=request, **context)
 
 
 @router.get("/", response_class=HTMLResponse)

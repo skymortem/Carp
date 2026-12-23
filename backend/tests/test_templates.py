@@ -40,3 +40,29 @@ async def test_page_resources_are_local_and_available(owner):
     for resource in resources:
         assert resource.startswith('/')
         assert (await owner.get(resource)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_styles_and_sprite_use_content_versions(owner):
+    """Старый кеш PWA не должен совпадать с новыми стилями и спрайтом."""
+    from hashlib import sha256
+
+    await owner.post('/settings/dashboard', json={'layout': 'vehicle'})
+    urls = set()
+    for page in ('/dashboard', '/service-plan/page', '/reports', '/setup', '/'):
+        if page == '/':
+            owner.cookies.clear()
+        html = (await owner.get(page)).text
+        styles = re.findall(r'<link rel="stylesheet" href="([^"]*)"', html)
+        sprites = re.findall(r'<use href="([^"#]*)#', html)
+        assert styles and sprites
+        assert any(url.startswith('/static/carp.css?v=') for url in styles)
+        if page != '/':
+            assert any(url.startswith('/static/account.css?v=') for url in styles)
+        assert all(url.startswith('/static/icons/ui.svg?v=') for url in sprites)
+        urls.update(styles + sprites)
+
+    for url in urls:
+        response = await owner.get(url)
+        assert response.status_code == 200
+        assert url.endswith('?v=' + sha256(response.content).hexdigest()[:12])

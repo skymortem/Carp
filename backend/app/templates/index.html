@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Carp — self-hosted учёт автомобиля со StarLine{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/vehicle.css">
-<link rel="stylesheet" href="/static/landing.css">
+<link rel="stylesheet" href="{{ assets['vehicle.css'] }}">
+<link rel="stylesheet" href="{{ assets['landing.css'] }}">
 <meta name="description" content="Учёт автомобиля на вашем сервере. Carp собирает показания StarLine, строит графики и рассчитывает сроки ТО.">
 {% endblock %}
 {% block content %}

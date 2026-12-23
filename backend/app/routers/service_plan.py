@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.car import Car, ServiceLog, ServicePlan
 from app.services.auth import get_current_user_from_cookie
+from app.templating import render
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/service-plan", tags=["service"])
@@ -171,7 +172,7 @@ async def service_plan_page(
 ):
     car = await db.scalar(select(Car).where(Car.user_id == user.id).limit(1))
     if car is None:
-        return HTMLResponse(render_template("service_plan.html", request=request,
+        return HTMLResponse(render("service_plan.html", request=request,
             user=user, car=None, plans=[]))
     current_km, current_mh = await current_readings(db, car.id)
 
@@ -193,7 +194,7 @@ async def service_plan_page(
             **state,
         })
 
-    return HTMLResponse(render_template("service_plan.html", request=request,
+    return HTMLResponse(render("service_plan.html", request=request,
         user=user, car=car, plans=plans_data,
         current_km=current_km, current_mh=current_mh))
 
@@ -219,11 +220,3 @@ async def get_history(
         }
         for log in logs
     ]
-
-
-def render_template(name: str, request: Request, **context) -> str:
-    from pathlib import Path
-    from jinja2 import Environment, FileSystemLoader, select_autoescape
-    d = Path(__file__).resolve().parent.parent / "templates"
-    env = Environment(loader=FileSystemLoader(str(d)), autoescape=select_autoescape(["html", "xml"]))
-    return env.get_template(name).render(request=request, **context)

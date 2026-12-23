@@ -1,5 +1,5 @@
 {% macro icon(name, size=20) -%}
-<svg class="icon" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="/static/icons/ui.svg#{{ name }}"></use></svg>
+<svg class="icon" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="{{ assets['icons/ui.svg'] }}#{{ name }}"></use></svg>
 {%- endmacro %}
 
 {% macro brand() -%}

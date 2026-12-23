@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.car import Car, FuelFill
 from app.models.user import User
-from app.routers.dashboard import render
+from app.templating import render
 from app.services.auth import get_current_user_from_cookie
 from app.services.freshness import naive_utcnow
 

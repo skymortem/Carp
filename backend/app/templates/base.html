@@ -15,11 +15,11 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png?v=2">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=2">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/favicon.svg?v=2">
-    <link rel="stylesheet" href="/static/carp.css">
+    <link rel="stylesheet" href="{{ assets['carp.css'] }}">
     <style>body { padding-top: env(safe-area-inset-top) }</style>
     {% if user %}
     <script defer src="/static/vendor/alpine-3.17.6.min.js"></script>
-    <link rel="stylesheet" href="/static/account.css">
+    <link rel="stylesheet" href="{{ assets['account.css'] }}">
     {% endif %}
     {% block head %}{% endblock %}
 </head>
