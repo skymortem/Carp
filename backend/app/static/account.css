@@ -19,6 +19,29 @@
 .empty a { margin-top: 22px }
 
 /* Показания и диагностика */
+.car-summary {
+    display: grid; grid-template-columns: 1fr 1.3fr 2fr; padding-block: 16px;
+    border-block: 1px solid var(--line); margin-bottom: 22px;
+}
+.summary-item { min-width: 0; padding-inline: clamp(16px,2vw,28px); border-left: 1px solid var(--line) }
+.summary-item:first-child { padding-left: 0; border: 0 }
+.summary-item:last-child { padding-right: 0 }
+.summary-item h2 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted) }
+.summary-item .icon { color: var(--blue) }
+.summary-item .unknown,.summary-item small { color: var(--muted) }
+.summary-item small { font-size: 12px; font-weight: 500 }
+.summary-item strong { display: block; margin-top: 5px; letter-spacing: -.02em }
+a.summary-item { color: var(--text) }
+a.summary-item:hover strong { color: var(--blue) }
+.car-warnings {
+    display: flex; align-items: flex-start; gap: 12px; margin: -6px 0 22px; padding: 13px 16px;
+    background: #ffba680d; border: 1px solid #ffba6833; color: var(--amber); border-radius: 14px;
+    font-size: 14px; font-weight: 600;
+}
+.car-warnings > .icon { margin-top: 2px }
+.car-warnings ul { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none }
+.car-warnings a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #ffffff40 }
+.car-warnings a:hover { text-decoration-color: currentColor }
 .metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px }
 .metrics .card { padding: clamp(16px,1.7vw,22px) }
 .metrics h2,.metrics h3 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; color: #bbc8da; letter-spacing: -.015em }
@@ -85,12 +108,19 @@ body:has(dialog[open]) { overflow: hidden }
 .tools button { color: var(--muted); width: 42px; height: 42px; border-radius: 10px }
 .tools button:hover { background: var(--line) }
 @media (max-width: 940px) {
+    .car-summary { grid-template-columns: 1fr 1.3fr; row-gap: 16px }
+    .summary-item:last-child { grid-column: 1/-1; padding: 0; border: 0 }
     .metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
     .overview,.reports { grid-template-columns: minmax(0,1fr) }
 }
 @media (max-width: 640px) {
     .account { padding-block: 26px 40px }
     .account .page-head { margin-bottom: 20px }
+    .car-summary { grid-template-columns: 43% 57%; margin-bottom: 18px }
+    .summary-item { padding-left: 12px; padding-right: 0; font-size: 14px }
+    .summary-item h2 { font-size: 12px; gap: 5px }
+    .summary-item small { font-size: 11px }
+    .car-warnings { font-size: 13px; gap: 8px; padding: 12px }
     .account .actions { gap: 8px }
     .account .actions button { padding: 10px 12px; font-size: 13px; gap: 6px }
     .metrics { gap: 10px }

@@ -180,7 +180,7 @@ async def connect_to_starline(
         if car.initial_motohours == 0 and snapshot.get("motohours_minutes"):
             car.initial_motohours = snapshot["motohours_minutes"]
 
-        await save_snapshot(db, car.id, snapshot)
+        await save_snapshot(db, car.id, snapshot, activity_ts=data.get("activity_ts"))
         await db.commit()
 
         return {

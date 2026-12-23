@@ -45,3 +45,20 @@ def test_calendar_month_and_exact_deadline():
     assert plan_status(p, None, None, datetime(2024, 2, 29, 12, tzinfo=timezone.utc))['overdue']
     assert format_hours(9001) == '150 ч 1 мин'
     assert format_hours(0) == '0 ч 0 мин'
+
+
+def test_upcoming_services_compares_limits_and_skips_unknowns():
+    from app.services.maintenance import upcoming_services
+
+    plans = [
+        plan(name="Без отсчёта", last_mileage_km=None, last_date=None, last_motohours=None),
+        plan(name="Сброс", last_mileage_km=120000, interval_months=None, interval_motohours=None),
+        plan(name="Масло", interval_motohours=205),
+        plan(name="Антифриз", interval_months=None),
+        plan(name="Фильтр"),
+        plan(name="Свечи", interval_motohours=200),
+    ]
+    items = upcoming_services(plans, 109300, 72000, datetime(2026, 12, 17, tzinfo=timezone.utc))
+    assert [p["name"] for p in items] == ["Свечи", "Масло", "Фильтр", "Антифриз", "Без отсчёта", "Сброс"]
+    assert [p["nearest"] for p in items] == ["ТО требуется по моточасам", "5 ч", "15 дн", "700 км", None, None]
+    assert items[-1]["check_counter"] and not items[-1]["soon"]

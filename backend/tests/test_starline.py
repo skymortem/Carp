@@ -1,5 +1,6 @@
 import os
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -58,17 +59,23 @@ async def test_connect_persists_and_manual_scheduler_share_client(owner, monkeyp
         monkeypatch.setattr(settings, name, '')
     cached_client.cache_clear()
     auth = AsyncMock()
-    device_data = AsyncMock(return_value={'obd': {'ts': 1780000000, 'mileage': 120000}, 'state': {'motohrs': 9000}})
+    device_data = AsyncMock(return_value={'obd': {'ts': 1700000000, 'mileage': 120000},
+                                          'activity_ts': 1700000100, 'state': {'motohrs': 9000}})
     monkeypatch.setattr(StarLineClient, 'ensure_auth', auth)
     monkeypatch.setattr(StarLineClient, 'get_device_data', device_data)
     monkeypatch.setattr(StarLineClient, 'get_obd_errors', AsyncMock(return_value=[]))
     response = await owner.post('/starline/connect', json=dict(app_id='app', app_secret="s'\\ecret", login='owner', password='pass', device_id='device1'))
     assert response.status_code == 200, response.text
+    first = datetime.fromtimestamp(1700000100, timezone.utc)
+    assert first.strftime('%d.%m.%Y %H:%M') in (await owner.get('/dashboard')).text
     assert (tmp_path / '.env').stat().st_mode & 0o777 == 0o600
     assert configured_client() is cached_client('app', "s'\\ecret", 'owner', 'pass')
     assert (await owner.post('/starline/fetch')).status_code == 200
+    device_data.return_value['activity_ts'] = 1700000700
     await scheduler.collect_all_cars()
     assert (await owner.get('/starline/status')).json()['snaps_count'] == 1
+    scheduled = datetime.fromtimestamp(1700000700, timezone.utc)
+    assert scheduled.strftime('%d.%m.%Y %H:%M') in (await owner.get('/dashboard')).text
     # New process must read the saved file, with no credentials inherited from the test runner.
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     for key in ('STARLINE_APP_ID', 'STARLINE_APP_SECRET', 'STARLINE_LOGIN', 'STARLINE_PASSWORD'):

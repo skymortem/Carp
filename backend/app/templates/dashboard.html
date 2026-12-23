@@ -11,7 +11,7 @@
             <h1>{{ car.name if car and car.name else 'Дашборд' }}</h1>
             {% if freshness %}
             <div class="freshness {{ freshness.state }}" title="{{ freshness.label }}">
-                <span x-text="freshnessText">{{ freshness.age_text }}</span>
+                <span>Снимок · <span x-text="freshnessText">{{ freshness.age_text }}</span></span>
                 · сбор раз в {{ collect_interval_minutes }} мин
             </div>
             {% endif %}
@@ -23,16 +23,12 @@
         {% endif %}
     </div>
 
-    {% if collect_error %}
-    <div class="notice" role="alert">
-        <b>Последний сбор не удался.</b> {{ collect_error.at or '' }}
-        <p>{{ collect_error.text }}</p>
-    </div>
-    {% endif %}
     {% if not starline_connected %}
     {% include "connect.html" %}
-    {% elif freshness and freshness.state in ('stale', 'never') %}
-    <p class="notice">Данные не обновляются. Проверьте <a href="/setup">подключение StarLine</a> и нажмите «Собрать сейчас».</p>
+    {% endif %}
+    {% if car %}
+    {% set battery_warning = 'Низкий заряд' if battery and battery.kind == 'percent' else 'Низкое напряжение' %}
+    {% include "dashboard_summary.html" %}
     {% endif %}
 
     {% if car or visual %}
@@ -77,7 +73,7 @@
     {% endif %}
 
     {% if car %}
-    <h2 class="section-title">Диагностика</h2>
+    <h2 class="section-title" id="diagnostics">Диагностика</h2>
     <section class="metrics diagnostics{% if visual %} compact{% endif %}" aria-label="Диагностика">
         <div class="card">
             <h3>{{ icon('thermometer') }} Температура</h3>
@@ -90,7 +86,7 @@
             <h3>{{ icon('battery-charging') }} АКБ</h3>
             {% if battery %}
             <strong>{{ battery.value }} {{ battery.unit }}</strong>
-            <p class="{{ 'warn' if battery.low else 'good' }}">{{ 'низкое напряжение' if battery.low else 'в норме' }}</p>
+            <p class="{{ 'warn' if battery.low else 'good' }}">{{ battery_warning if battery.low else 'в норме' }}</p>
             {% else %}
             <strong>—</strong><p>Нет данных</p>
             {% endif %}
@@ -139,13 +135,13 @@
         </div>
     </section>
     <div class="overview">
-        <section class="card upcoming">
-            <h2>Ближайшее ТО</h2>
+        <section class="card upcoming" id="maintenance">
+            <h2>План ТО</h2>
             {% for p in service_plans %}
             <div>
                 <b>{{ p.name }}</b>
                 <p class="{{ 'danger' if p.overdue else 'warn' if p.urgent }}">
-                    {% if p.overdue %}ТО требуется · {% elif p.urgent %}Скоро ТО · {% endif %}{{ p.remain }}
+                    {% if p.soon %}Скоро ТО · {% endif %}{{ p.remain }}
                 </p>
             </div>
             {% else %}

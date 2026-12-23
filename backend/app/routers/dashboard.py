@@ -15,11 +15,18 @@ from app.routers.settings import dashboard_layout
 from app.models.car import Car, DeviceSettings, EngineSession, FuelFill, ObdError, StarSnap, ServicePlan
 from app.services.auth import get_current_user_from_cookie, maybe_user
 from app.services import health
-from app.services.freshness import car_freshness, describe_freshness, naive_utcnow
-
-from app.services.maintenance import current_readings, plan_status
+from app.services.freshness import describe_freshness, naive_utcnow
+from app.services.maintenance import current_readings, upcoming_services
 
 router = APIRouter(tags=["pages"])
+
+
+def last_activity(device_at, started_at, ended_at):
+    """Учитываем события двигателя, даже если устройство не прислало activity_ts."""
+    events = [(ended_at, "Остановка двигателя"), (started_at, "Запуск двигателя"),
+              (device_at, "StarLine")]
+    return max((e for e in events if e[0]), key=lambda e: e[0], default=None)
+
 
 def diagnostic_status(checked, success):
     if checked is None:
@@ -104,6 +111,8 @@ async def dashboard_page(
     collect_error = None
     engine_since = None
     engine_source = None
+    activity = None
+    interval = max(30, settings.collect_interval_minutes)
     obd_status = start_status = "Нет данных"
 
     if car:
@@ -135,11 +144,13 @@ async def dashboard_page(
             "created_at": newest.created_at.replace(tzinfo=timezone.utc).isoformat() if newest.created_at else None,
         }
         starline_connected = bool(car.starline_device_id)
-        freshness = await car_freshness(db, car.id)
+        freshness = describe_freshness(newest.ts if newest else None, interval)
         collect_error = await health.last_error(db)
-        engine_since = await db.scalar(
-            select(func.min(EngineSession.started_at)).where(EngineSession.car_id == car.id)
-        )
+        engine_since, started, ended = (await db.execute(
+            select(func.min(EngineSession.started_at), func.max(EngineSession.started_at),
+                   func.max(EngineSession.ended_at)).where(EngineSession.car_id == car.id)
+        )).one()
+        activity = last_activity(car.last_activity_at, started, ended)
         engine_source = await db.scalar(select(StarSnap.motohours_source).where(
             StarSnap.car_id == car.id, StarSnap.motohours_minutes.isnot(None)
         ).order_by(StarSnap.ts.desc(), StarSnap.id.desc()).limit(1))
@@ -159,7 +170,7 @@ async def dashboard_page(
 
         current_km, current_mh = await current_readings(db, car.id)
         plan_result = await db.execute(select(ServicePlan).where(ServicePlan.car_id == car.id))
-        plans = plan_result.scalars().all()
+        service_plans = upcoming_services(plan_result.scalars(), current_km, current_mh)
 
         fuel_fills = (await db.execute(
             select(FuelFill).where(FuelFill.car_id == car.id)
@@ -171,13 +182,6 @@ async def dashboard_page(
         )).one()
         fuel_totals = {"count": total_count or 0, "litres": total_litres or 0.0, "cost": total_cost or 0.0}
 
-        service_plans = []
-        for p in plans:
-            service_plans.append({"name": p.name, **plan_status(p, current_km, current_mh)})
-
-        # Сортируем: срочные сверху
-        service_plans.sort(key=lambda x: (not x["urgent"], x["name"]))
-
     return HTMLResponse(render("dashboard.html", request=request,
         user=user, car=car, latest=latest, layout=layout,
         freshness=freshness, starline_connected=starline_connected,
@@ -186,9 +190,9 @@ async def dashboard_page(
         motohours_reset_at=getattr(car, "motohours_reset_at", None) if car else None,
         service_plans=service_plans, current_km=current_km, current_mh=current_mh,
         fuel_fills=fuel_fills, fuel_totals=fuel_totals, collect_error=collect_error,
-        engine_since=engine_since, engine_source=engine_source,
+        engine_since=engine_since, engine_source=engine_source, activity=activity,
         obd_status=obd_status, start_status=start_status,
-        collect_interval_minutes=settings.collect_interval_minutes))
+        collect_interval_minutes=interval))
 
 
 def daily_distances(car_id, since):

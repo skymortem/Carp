@@ -1,0 +1,73 @@
+{% set armed = latest.is_armed if latest else none %}
+{% set next_service = service_plans|first %}
+{% set overdue = service_plans|selectattr('overdue')|list %}
+{% set reset = service_plans|selectattr('check_counter')|list %}
+{% set old = freshness.state == 'stale' %}
+{% set obd_unavailable = device_settings and device_settings.obd_checked_at and obd_status %}
+<section class="car-summary" aria-label="Сводка по автомобилю">
+    <div class="summary-item">
+        <h2>{{ icon('shield-check' if armed and not old else 'shield',17) }} Охрана по снимку</h2>
+        {% if armed is none %}
+        <strong class="unknown">Нет данных</strong>
+        {% elif old %}
+        <strong class="unknown">{{ 'Была включена' if armed else 'Была снята' }}</strong>
+        {% elif armed %}
+        <strong class="good">Под охраной</strong>
+        {% else %}
+        <strong>Снята с охраны</strong>
+        {% endif %}
+    </div>
+    <div class="summary-item">
+        <h2>{{ icon('radio',17) }} Последняя активность</h2>
+        {% if activity %}
+        {% set at, source = activity %}
+        <strong><time datetime="{{ at.isoformat() }}Z">{{ at.strftime('%d.%m.%Y %H:%M') }} <small>UTC</small></time></strong>
+        {% if source != 'StarLine' %}<small>{{ source }}</small>{% endif %}
+        {% else %}
+        <strong class="unknown">Нет данных</strong>
+        {% endif %}
+    </div>
+    <a class="summary-item" href="/service-plan/page">
+        <h2>{{ icon('wrench',17) }} Ближайшее ТО {{ icon('arrow-right',15) }}</h2>
+        {% if next_service and next_service.nearest %}
+        <strong>{{ next_service.name }}
+            {% if next_service.overdue %}<span class="danger">· пора</span>
+            {% else %}<span class="{{ 'warn' if next_service.soon }}">· через {{ next_service.nearest }}</span>{% endif %}
+        </strong>
+        {% else %}
+        <strong>{{ 'Недостаточно данных' if service_plans else 'Настроить план ТО' }}</strong>
+        {% endif %}
+    </a>
+</section>
+{% set warnings %}
+    {% if collect_error %}
+    <li class="danger"><b>Последний сбор не удался.</b> {{ collect_error.at or '' }} {{ collect_error.text }}</li>
+    {% endif %}
+    {% if old %}
+    <li>Показания устарели. Снимок от {{ freshness.last_ts.strftime('%d.%m.%Y %H:%M') }} UTC.</li>
+    {% elif starline_connected and not latest and not collect_error %}
+    <li>Снимков пока нет. Проверьте <a href="/setup">подключение StarLine</a> и нажмите «Собрать сейчас».</li>
+    {% endif %}
+    {% if obd_errors %}
+    <li><a class="danger" href="#diagnostics">{{ 'Последние ошибки OBD' if obd_status else 'Ошибки OBD' }} ·
+        {{ obd_errors[:3]|map(attribute='code')|join(', ') }}{% if obd_errors|length > 3 %} и ещё {{ obd_errors|length - 3 }}{% endif %}</a></li>
+    {% endif %}
+    {% if obd_unavailable %}
+    <li><a href="#diagnostics">OBD · {{ obd_status }}</a></li>
+    {% endif %}
+    {% if battery and battery.low %}
+    <li>{{ battery_warning }} АКБ · {{ battery.value }} {{ battery.unit }}{% if old %} по снимку{% endif %}</li>
+    {% endif %}
+    {% if overdue %}
+    <li><a class="danger" href="#maintenance">{{ next_service.nearest }}{% if overdue|length > 1 %} · ещё {{ overdue|length - 1 }}{% endif %}</a></li>
+    {% endif %}
+    {% if reset %}
+    <li><a href="#maintenance">Проверьте показания счётчиков для ТО</a></li>
+    {% endif %}
+{% endset %}
+{% if warnings|trim %}
+<aside class="car-warnings" aria-label="Важные предупреждения" role="alert">
+    {{ icon('alert-triangle',19) }}
+    <ul>{{ warnings }}</ul>
+</aside>
+{% endif %}

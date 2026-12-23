@@ -25,11 +25,18 @@ def format_hours(minutes):
 def plan_status(plan, km, minutes, now=None):
     now = now or datetime.now(timezone.utc)
     labels = []
-    urgent = overdue = False
+    limits = []
+    check_counter = False
     active = plan.last_date is not None
 
-    def counter(interval, baseline, current, threshold, unit, scale=1):
-        nonlocal urgent, overdue
+    def limit(left, threshold, label):
+        # Километры, часы и дни сравниваем в долях порога предупреждения.
+        # 0 — пора обслуживать, 1 — начало зоны «скоро».
+        limits.append((left / threshold, label))
+        labels.append(label)
+
+    def counter(interval, baseline, current, threshold, unit, reason, scale=1):
+        nonlocal check_counter
         if interval is None:
             return
         if baseline is None:
@@ -38,15 +45,14 @@ def plan_status(plan, km, minutes, now=None):
             labels.append(f'{unit}: нет показаний')
         elif current < baseline:
             labels.append(f'{unit}: показание ниже значения при ТО — проверьте счетчик')
-            urgent = True
+            check_counter = True
         else:
             left = baseline + interval * scale - current
-            overdue |= left <= 0
-            urgent |= left <= threshold
-            labels.append(f'{unit}: ТО требуется' if left <= 0 else f'{math.ceil(left / scale)} {unit}')
+            label = f'ТО требуется {reason}' if left <= 0 else f'{math.ceil(left / scale)} {unit}'
+            limit(left, threshold, label)
 
-    counter(plan.interval_km, plan.last_mileage_km, km, 1000, 'км')
-    counter(plan.interval_motohours, plan.last_motohours, minutes, 50 * 60, 'ч', 60)
+    counter(plan.interval_km, plan.last_mileage_km, km, 1000, 'км', 'по пробегу')
+    counter(plan.interval_motohours, plan.last_motohours, minutes, 50 * 60, 'ч', 'по моточасам', 60)
     if plan.interval_months is not None:
         if plan.last_date is None:
             labels.append('дата: нет точки отсчета')
@@ -58,9 +64,20 @@ def plan_status(plan, km, minutes, now=None):
             deadline = last.replace(year=year, month=month,
                 day=min(last.day, calendar.monthrange(year, month)[1]))
             seconds = (deadline - now).total_seconds()
-            overdue |= seconds <= 0
-            urgent |= seconds <= 30 * 86400
-            labels.append('дата: ТО требуется' if seconds <= 0 else f'{math.ceil(seconds / 86400)} дн')
+            label = 'ТО требуется по дате' if seconds <= 0 else f'{math.ceil(seconds / 86400)} дн'
+            limit(seconds, 30 * 86400, label)
     status = ', '.join(labels) or '—'
-    return dict(status=status, remain=status, urgent=urgent or overdue,
-                overdue=overdue, active=active)
+    remaining, nearest = min(limits, key=lambda item: item[0], default=(None, None))
+    overdue = remaining is not None and remaining <= 0
+    soon = remaining is not None and 0 < remaining <= 1
+    return dict(status=status, remain=status, urgent=check_counter or soon or overdue,
+                overdue=overdue, soon=soon, active=active,
+                check_counter=check_counter, remaining_ratio=remaining, nearest=nearest)
+
+
+def upcoming_services(plans, km, minutes, now=None):
+    now = now or datetime.now(timezone.utc)
+    items = [{"name": p.name, **plan_status(p, km, minutes, now)} for p in plans]
+    return sorted(items, key=lambda p: (
+        p["remaining_ratio"] if p["remaining_ratio"] is not None else math.inf, p["name"]
+    ))

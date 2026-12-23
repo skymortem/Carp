@@ -10,9 +10,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
-from app.models.car import DeviceSettings, ObdError, StarSnap
+from app.models.car import Car, DeviceSettings, ObdError, StarSnap
 from app.services import enginetime, fuel, weather
 from app.services.starline import StarLineClient, StarLineError
 
@@ -31,11 +31,13 @@ def utcnow_naive() -> datetime:
 
 
 def _as_naive_utc(value) -> Optional[datetime]:
+    if isinstance(value, bool):
+        return None
     if isinstance(value, datetime):
         return value.replace(tzinfo=None) if value.tzinfo is None else value.astimezone(timezone.utc).replace(tzinfo=None)
     try:
         timestamp = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if timestamp <= 0:
         return None
@@ -49,6 +51,7 @@ async def collect_full(client, device_id: str) -> tuple[dict, dict]:
     """Снять показания и диагностику за один цикл.
 
     Возвращает (snapshot, extras), где extras:
+      activity_ts — время последней активности устройства по данным StarLine,
       r_start — настройки автозапуска (dict),
       errors  — текущие ошибки OBD (list) либо None, если запрос не удался
                 (тогда историю не трогаем, чтобы не закрыть активные коды).
@@ -61,7 +64,8 @@ async def collect_full(client, device_id: str) -> tuple[dict, dict]:
         snapshot.get("lat"), snapshot.get("lon")
     )
 
-    extras: dict = {"r_start": StarLineClient.parse_r_start(device_data), "errors": None}
+    extras = {"r_start": StarLineClient.parse_r_start(device_data), "errors": None,
+              "activity_ts": device_data.get("activity_ts")}
     try:
         extras["errors"] = await client.get_obd_errors(device_id)
     except StarLineError as exc:
@@ -75,16 +79,30 @@ async def collect_snapshot(client, device_id):
     return snapshot
 
 
-async def save_snapshot(db, car_id, snapshot, *, reference=None):
+async def save_snapshot(db, car_id, snapshot, *, reference=None, activity_ts=None):
+    # Устройство может выходить на связь с прежним снимком OBD. Не плодим
+    # снимки и не откатываем время активности при запоздавшем ответе.
+    activity = _as_naive_utc(activity_ts)
+    if activity is not None and activity <= utcnow_naive():
+        await db.execute(update(Car).where(
+            Car.id == car_id,
+            Car.last_activity_at.is_(None) | (Car.last_activity_at < activity),
+        ).values(last_activity_at=activity))
+
     comparable = {k: v for k, v in snapshot.items() if k not in DEDUPE_IGNORED}
     native = snapshot.get("motohours_minutes")
+    # При неизменном времени OBD охрану могут снять и снова включить.
+    # Сравнение со всеми снимками потеряло бы последний переход.
+    last_id = select(func.max(StarSnap.id)).where(
+        StarSnap.car_id == car_id, StarSnap.ts == snapshot["ts"]
+    ).scalar_subquery()
     query = select(StarSnap).where(
-        StarSnap.car_id == car_id,
+        StarSnap.id == last_id,
         *(getattr(StarSnap, key) == value for key, value in comparable.items())
     )
     if native is not None:
         query = query.where(StarSnap.motohours_native == native)
-    existing = await db.scalar(query.order_by(StarSnap.id.desc()).limit(1))
+    existing = await db.scalar(query)
     if existing is not None:
         return existing
     snap = StarSnap(car_id=car_id, **snapshot, motohours_native=native,
@@ -182,7 +200,9 @@ async def collect_and_store(client, db, car) -> tuple[dict, dict]:
                 except StarLineError as exc:
                     logger.info("Журнал событий недоступен: %s", exc)
 
-            snap = await save_snapshot(db, car.id, snapshot, reference=reference)
+            snap = await save_snapshot(
+                db, car.id, snapshot, reference=reference, activity_ts=extras.get("activity_ts")
+            )
             if events_ok and native is None:
                 await enginetime.recompute_snapshots(db, car.id, since=snap.ts)
             snapshot["motohours_minutes"] = snap.motohours_minutes

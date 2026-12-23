@@ -18,6 +18,7 @@ class Car(Base):
 
     # Привязка к StarLine
     starline_device_id = Column(String, nullable=True)
+    last_activity_at = Column(DateTime(timezone=True), nullable=True)  # StarLine activity_ts
 
     # Моточасы (точка отсчёта для счётчика)
     initial_motohours = Column(Integer, default=0)

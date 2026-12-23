@@ -8,7 +8,7 @@ import app.models.user  # noqa: F401
 from app.database import Base
 from app.migrations import BASELINE_REVISION, run_migrations
 
-HEAD = "0005_history"
+HEAD = "0006_activity"
 
 
 def _async_url(tmp_path, name="fresh.db"):
@@ -92,6 +92,31 @@ async def test_migrations_are_idempotent(tmp_path):
 def test_baseline_revision_constant_matches_history():
     """Защита от случайного переименования базовой ревизии: на неё ссылается stamp."""
     assert BASELINE_REVISION == "0001_baseline"
+
+
+def test_activity_upgrade_keeps_history_without_guessing_device_time(tmp_path):
+    from alembic import command
+    from app.migrations import alembic_config
+
+    config = alembic_config(_async_url(tmp_path))
+    command.upgrade(config, "0005_history")
+    engine = create_engine(_sync_url(tmp_path))
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO users (id,email,username,hashed_password) VALUES (1,'a','b','c')"))
+        conn.execute(text("INSERT INTO cars (id,user_id,name) VALUES (1,1,'car')"))
+        conn.execute(text("INSERT INTO star_snaps (car_id,ts,is_armed) VALUES (1,'2025-01-01',1)"))
+    for revision in ("head", "0005_history", "head"):
+        if revision == "head":
+            command.upgrade(config, revision)
+            command.check(config)
+        else:
+            command.downgrade(config, revision)
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT name, ts, is_armed FROM cars JOIN star_snaps "
+                                     "ON cars.id = star_snaps.car_id")).one() == ("car", "2025-01-01", 1)
+            if revision == "head":
+                assert conn.execute(text("SELECT last_activity_at FROM cars")).one() == (None,)
+    engine.dispose()
 
 
 def test_upgrade_preserves_unknown_hours_and_restores_latest_service(tmp_path):

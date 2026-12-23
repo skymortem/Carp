@@ -50,6 +50,7 @@ async def test_bad_event_and_overlapping_collects(owner, monkeypatch):
 @pytest.mark.asyncio
 async def test_rollback_then_retry_and_redeliver(owner, monkeypatch):
     fake = await prepare(monkeypatch)
+    fake.get_device_data.return_value["activity_ts"] = int(datetime.now(timezone.utc).timestamp())
     with monkeypatch.context() as patch:
         patch.setattr(fuel, "detect_fill", AsyncMock(side_effect=RuntimeError("fail")))
         async with async_session() as db:
@@ -58,6 +59,7 @@ async def test_rollback_then_retry_and_redeliver(owner, monkeypatch):
     telegram.send_message.assert_not_awaited()
     async with async_session() as db:
         assert list(await db.scalars(select(StarSnap.fuel_litres))) == [10]
+        assert (await db.get(Car, 1)).last_activity_at is None
     telegram.send_message.side_effect = [False, 77]
     for _ in range(3):
         await scheduler.collect_all_cars()
