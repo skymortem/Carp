@@ -107,9 +107,11 @@ body:has(dialog[open]) { overflow: hidden }
 .tools { grid-column: 3; display: flex }
 .tools button { color: var(--muted); width: 42px; height: 42px; border-radius: 10px }
 .tools button:hover { background: var(--line) }
-@media (max-width: 940px) {
+@media (640px < width <= 940px) {
     .car-summary { grid-template-columns: 1fr 1.3fr; row-gap: 16px }
     .summary-item:last-child { grid-column: 1/-1; padding: 0; border: 0 }
+}
+@media (max-width: 940px) {
     .metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
     .overview,.reports { grid-template-columns: minmax(0,1fr) }
 }
@@ -119,7 +121,7 @@ body:has(dialog[open]) { overflow: hidden }
     .car-summary { grid-template-columns: 43% 57%; margin-bottom: 18px }
     .summary-item { padding-left: 12px; padding-right: 0; font-size: 14px }
     .summary-item h2 { font-size: 12px; gap: 5px }
-    .summary-item small { font-size: 11px }
+    .summary-activity { display: none }
     .car-warnings { font-size: 13px; gap: 8px; padding: 12px }
     .account .actions { gap: 8px }
     .account .actions button { padding: 10px 12px; font-size: 13px; gap: 6px }
