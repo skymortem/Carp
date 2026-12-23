@@ -12,6 +12,27 @@
 .freshness.ok::before { background: var(--green); box-shadow: 0 0 0 4px #41deae15 }
 .freshness.late::before { background: var(--amber) }
 .freshness.stale::before { background: var(--red) }
+
+/* Жест доступен только после инициализации на сенсорном дашборде. */
+html.pull-enabled { overscroll-behavior-y: none }
+.pull-status,.collect-pull,.pull-enabled .collect-click { display: none }
+.pull-enabled .collect-pull { display: inline }
+.pull-enabled .collect-now:not(:focus-visible) {
+    position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+}
+.pull-enabled .pull-status {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    height: calc(48px * var(--pull, 0)); opacity: calc(2 * var(--pull, 0) - .5);
+    overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.pull-status.ready,.pull-status.busy { color: var(--blue) }
+@media (prefers-reduced-motion: no-preference) {
+    .pull-status.idle { transition: height .16s ease-out }
+    .pull-status.busy .icon { animation: collect-spin 1s linear infinite }
+    @keyframes collect-spin { to { transform: rotate(360deg) } }
+}
+
 .account .notice { margin-bottom: 20px; background: #ff808010; padding: 18px; border-radius: 14px; color: #ffc1bf }
 .account .empty { margin-top: 24px; padding: clamp(24px,6vw,72px) 20px; text-align: center; background: radial-gradient(ellipse at 50% 0%, #142948, var(--surface) 80%) }
 .empty h2 { margin: 20px 0 10px }

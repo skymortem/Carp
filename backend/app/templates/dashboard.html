@@ -6,6 +6,15 @@
 {% endblock %}
 {% block content %}
 <div x-data="dashboard()">
+    {% if starline_connected %}
+    <div class="pull-status" role="status"
+         :class="{ ready: pull === 1, busy: loading, idle: !pull && !loading }"
+         :style="{ '--pull': loading ? 1 : pull }">
+        {{ icon('refresh-cw', 19) }}
+        <span x-text="loading ? 'Собираем данные…' :
+                      pull === 1 ? 'Отпустите для обновления' : pull ? 'Потяните вниз' : ''"></span>
+    </div>
+    {% endif %}
     <div class="page-head">
         <div>
             <h1>{{ car.name if car and car.name else 'Дашборд' }}</h1>
@@ -17,7 +26,7 @@
             {% endif %}
         </div>
         {% if starline_connected %}
-        <button @click="fetchStarLine()" :disabled="loading" class="btn-primary">
+        <button @click="fetchStarLine()" :disabled="loading" class="btn-primary collect-now">
             {{ icon('refresh-cw',17) }} <span x-text="loading ? 'Загрузка…' : 'Собрать сейчас'">Собрать сейчас</span>
         </button>
         {% endif %}
@@ -183,6 +192,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% if starline_connected %}<script src="{{ assets['pull-refresh.js'] }}"></script>{% endif %}
 <script>
     const latestSnap = {{ latest|tojson }};
     const freshnessState = {
@@ -194,6 +204,7 @@
             currentKm: {{ current_km|tojson }},
             currentMh: {{ current_mh|tojson }},
             loading: false,
+            pull: 0,
             latest: latestSnap,
             freshnessText: {{ (freshness.age_text if freshness else 'нет данных')|tojson }},
             get motohoursDisplay() {
@@ -210,6 +221,7 @@
                 return Math.round(n) + '°';
             },
             init() {
+                window.enablePullRefresh?.(this);
                 // Возраст данных тикает сам — иначе «5 мин назад» врёт через час.
                 if (!freshnessState.lastTs) return;
                 const last = new Date(freshnessState.lastTs);
@@ -218,14 +230,15 @@
                 setInterval(tick, 30000);
             },
             async fetchStarLine() {
+                if (this.loading) return;
                 this.loading = true;
                 try {
                     const r = await fetch('/starline/fetch', {method:'POST'});
                     const d = await r.json();
-                    if (d.ok) location.reload();
-                    else alert('Ошибка: ' + (d.detail || 'неизвестно'));
+                    if (r.ok && d.ok) return location.reload();
+                    alert('Ошибка: ' + (d.detail || 'неизвестно'));
                 } catch(e) { alert('Ошибка сети: ' + e); }
-                finally { this.loading = false; }
+                this.loading = false;
             },
         };
     }

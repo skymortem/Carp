@@ -46,7 +46,8 @@
     {% if old %}
     <li>Показания устарели. Снимок от {{ freshness.last_ts.strftime('%d.%m.%Y %H:%M') }} UTC.</li>
     {% elif starline_connected and not latest and not collect_error %}
-    <li>Снимков пока нет. Проверьте <a href="/setup">подключение StarLine</a> и нажмите «Собрать сейчас».</li>
+    <li>Снимков пока нет. Проверьте <a href="/setup">подключение StarLine</a> и
+        <span class="collect-click">нажмите «Собрать сейчас».</span><span class="collect-pull">потяните экран вниз для обновления.</span></li>
     {% endif %}
     {% if obd_errors %}
     <li><a class="danger" href="#diagnostics">{{ 'Последние ошибки OBD' if obd_status else 'Ошибки OBD' }} ·

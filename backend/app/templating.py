@@ -13,10 +13,11 @@ templates = Environment(
 )
 
 # Service worker сразу отдаёт кеш по URL. Вычисляем версии при запуске,
-# чтобы новый HTML с первого открытия получил соответствующие стили и иконки.
+# чтобы новый HTML с первого открытия получил соответствующие стили, скрипты и иконки.
 templates.globals["assets"] = {
     name: f"/static/{name}?v={sha256((STATIC / name).read_bytes()).hexdigest()[:12]}"
-    for name in ("carp.css", "account.css", "vehicle.css", "appearance.css", "landing.css", "icons/ui.svg")
+    for name in ("carp.css", "account.css", "vehicle.css", "appearance.css", "landing.css",
+                 "icons/ui.svg", "pull-refresh.js")
 }
 
 

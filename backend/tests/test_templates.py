@@ -16,6 +16,76 @@ async def test_dashboard_script_executes_without_snapshots(owner):
 
 
 @pytest.mark.asyncio
+async def test_dashboard_pull_refresh(owner):
+    if not shutil.which('node'):
+        pytest.skip('Node.js is needed for template JavaScript checks')
+    html = (await owner.get('/dashboard')).text
+    url = re.search(r'<script src="(/static/pull-refresh\.js\?v=[a-f0-9]+)"', html)[1]
+    gesture = (await owner.get(url)).text
+    page = next(s for s in re.findall(r'<script>(.*?)</script>', html, re.S) if 'function dashboard()' in s)
+    harness = """
+        import assert from 'node:assert/strict';
+        const window = {enablePullRefresh, scrollY: 0};
+        const navigator = {maxTouchPoints: 5};
+        const media = {matches: false, addEventListener(_, handler) { this.change = handler; }};
+        const matchMedia = () => media;
+        const handlers = {};
+        const document = {
+            documentElement: {classList: {toggle() {}}},
+            querySelector: () => null,
+            addEventListener(type, fn) { handlers[type] = fn; },
+            removeEventListener(type) { delete handlers[type]; },
+        };
+        const target = {closest: () => null};
+        const start = () => handlers.touchstart({target, touches: [{clientX: 0, clientY: 100}]});
+        const move = (dy, dx = 0) => {
+            let blocked = false;
+            handlers.touchmove?.({cancelable: true, preventDefault() { blocked = true; },
+                                  touches: [{clientX: dx, clientY: 100 + dy}]});
+            return blocked;
+        };
+        const calls = [], errors = [];
+        let reloads = 0;
+        const location = {reload() { reloads++; }};
+        const alert = message => errors.push(message);
+        const fetch = async (url, options) => {
+            calls.push([url, options.method]);
+            return {ok: calls.length > 1, json: async () => ({ok: calls.length > 1})};
+        };
+        const d = dashboard();
+        d.init();
+        start(); assert.equal(move(120), false);
+        media.matches = true;
+        media.change();
+        window.scrollY = 60;
+        start(); window.scrollY = 0;
+        assert.equal(move(120), false);
+        handlers.touchend();
+        start(); assert.equal(move(-50), false);
+        start(); assert.equal(move(100, 150), false);
+        start(); move(30); handlers.touchend();
+        start(); move(120); move(20); handlers.touchend();
+        start(); move(120); handlers.touchcancel(); handlers.touchend();
+        start(); move(120); handlers.touchstart({target, touches: [{}, {}]}); handlers.touchend();
+        start(); assert.equal(move(120), true);
+        assert.equal(calls.length, 0);
+        handlers.touchend();
+        assert.equal(d.loading, true);
+        start(); move(120); handlers.touchend();
+        d.fetchStarLine();
+        assert.deepEqual(calls, [['/starline/fetch', 'POST']]);
+        await new Promise(setImmediate);
+        assert.equal(reloads, 0);
+        assert.equal(errors.length, 1);
+        assert.equal(d.loading, false);
+        start(); move(120); handlers.touchend();
+        await new Promise(setImmediate);
+        assert.equal(reloads, 1);
+    """
+    subprocess.run(['node', '--input-type=module'], input=gesture + page + harness, text=True, check=True)
+
+
+@pytest.mark.asyncio
 async def test_service_form_preserves_zero(owner):
     if not shutil.which('node'):
         pytest.skip('Node.js is needed for template JavaScript checks')
@@ -61,6 +131,8 @@ async def test_styles_and_sprite_use_content_versions(owner):
             assert any(url.startswith('/static/account.css?v=') for url in styles)
         assert all(url.startswith('/static/icons/ui.svg?v=') for url in sprites)
         urls.update(styles + sprites)
+        if page == '/dashboard':
+            urls.update(re.findall(r'<script src="(/static/pull-refresh\.js[^"]*)"', html))
 
     for url in urls:
         response = await owner.get(url)

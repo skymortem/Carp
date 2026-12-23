@@ -69,6 +69,7 @@ async def test_vehicle_before_connection_does_not_use_landing_examples(client):
     await client.post('/settings/dashboard', json={'layout': 'vehicle'})
     html = (await client.get('/dashboard')).text
     assert 'Подключите StarLine' in html and 'tiguan.webp' in html
+    assert 'pull-refresh.js' not in html and 'collect-now' not in html
     assert html.count('<strong>—</strong>') == 3
     client.cookies.clear()
     landing = (await client.get('/')).text
