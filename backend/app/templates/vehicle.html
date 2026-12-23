@@ -1,0 +1,43 @@
+{% from "ui.html" import icon %}
+
+{% macro marker(x, y) -%}
+    <circle cx="{{ x }}" cy="{{ y }}" r="13" class="halo"/>
+    <circle cx="{{ x }}" cy="{{ y }}" r="5"/>
+{%- endmacro %}
+
+{% macro vehicle(label, fuel, fuel_unit, charge, charge_unit, mileage, low=false, sides=false) %}
+<figure class="vehicle" aria-label="{{ label }}">
+    <img src="/static/tiguan.webp" alt="Синий Volkswagen Tiguan R" width="1774" height="887" fetchpriority="high">
+    <svg class="connectors" viewBox="0 0 680 500" aria-hidden="true">
+        <path d="M138 102v36l-55 55v58M534 99v50l-41 41v40M362 430v-51l69-69"/>
+        {{ marker(83,251) }}
+        {{ marker(493,230) }}
+        {{ marker(431,310) }}
+        {% if sides %}
+        <g class="side-lines">
+            <path d="M-42 275H116l42 42M722 275H643l-42 -42"/>
+            {{ marker(158,317) }}
+            {{ marker(601,233) }}
+        </g>
+        {% endif %}
+    </svg>
+    {% for key, glyph, name, value, unit in [
+        ('tank','fuel','Топливо',fuel,fuel_unit),
+        ('voltage','battery-charging','АКБ',charge,charge_unit),
+        ('distance','gauge','Пробег',mileage,'км')
+    ] %}
+    <div class="reading {{ key }}">
+        {{ icon(glyph,25) }}
+        <div>{{ name }}
+            {% if sides and key == 'voltage' and value is not none and not low %}
+            <span class="battery-ok" title="АКБ в норме" role="img" aria-label="в норме"></span>
+            {% endif %}
+            <strong>{% if value is not none %}{{ value }} <small>{{ unit }}</small>{% else %}—{% endif %}</strong>
+            {% if key == 'voltage' and low %}
+            <span class="warn">{{ 'Низкий заряд' if unit == '%' else 'Низкое напряжение' }}</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</figure>
+{% endmacro %}

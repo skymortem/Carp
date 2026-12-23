@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Carp — self-hosted учёт автомобиля со StarLine{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="/static/vehicle.css">
 <link rel="stylesheet" href="/static/landing.css">
 <meta name="description" content="Учёт автомобиля на вашем сервере. Carp собирает показания StarLine, строит графики и рассчитывает сроки ТО.">
 {% endblock %}
@@ -21,26 +22,8 @@
         </div>
         <div class="privacy">{{ icon('shield-check',17) }} Данные хранятся на вашем сервере</div>
     </div>
-    <figure class="vehicle" aria-label="Пример показаний автомобиля">
-        <img src="/static/tiguan.webp" alt="Синий Volkswagen Tiguan R" width="1774" height="887" fetchpriority="high">
-        <svg class="connectors" viewBox="0 0 680 500" aria-hidden="true">
-            <path d="M138 102v36l-55 55v58M534 99v50l-41 41v40M362 430v-51l69-69"/>
-            {% for x,y in [(83,251),(493,230),(431,310)] %}
-            <circle cx="{{ x }}" cy="{{ y }}" r="13" class="halo"/>
-            <circle cx="{{ x }}" cy="{{ y }}" r="5"/>
-            {% endfor %}
-        </svg>
-        {% for key, glyph, label, value, unit in [
-            ('tank','fuel','Топливо','38','л'),
-            ('voltage','battery-charging','АКБ','12.6','В'),
-            ('distance','gauge','Пробег','84 320','км')
-        ] %}
-        <div class="reading {{ key }}">
-            {{ icon(glyph,25) }}
-            <div>{{ label }}<strong>{{ value }} <small>{{ unit }}</small></strong></div>
-        </div>
-        {% endfor %}
-    </figure>
+    {% from "vehicle.html" import vehicle %}
+    {{ vehicle('Пример показаний автомобиля', 38, 'л', 12.6, 'В', '84 320') }}
 </section>
 <section id="features" aria-label="Возможности">
     {% for glyph, title, copy in [

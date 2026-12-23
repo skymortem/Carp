@@ -1,20 +1,46 @@
-"""Настройки Telegram-бота: токен, chat_id, проверка связи.
+"""Вид дашборда и настройки Telegram-бота.
 
 Токен и chat_id живут в .env (как и StarLine-креды) — их пишет страница
 /setup, читает config.settings. Отдаём наружу только факт «настроено» и
 маскированный chat_id: токен в ответе API не нужен никому.
 """
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import persist_settings, settings
+from app.database import get_db
+from app.models.car import AppState
 from app.models.user import User
 from app.services import telegram
 from app.services.auth import get_current_user_from_cookie
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+class DashboardConfig(BaseModel):
+    layout: Literal["cards", "vehicle"]
+
+
+async def dashboard_layout(
+    user: User = Depends(get_current_user_from_cookie),
+    db: AsyncSession = Depends(get_db),
+):
+    saved = await db.get(AppState, f"dashboard_layout:{user.id}")
+    return "vehicle" if saved and saved.value == "vehicle" else "cards"
+
+
+@router.post("/dashboard")
+async def save_dashboard(
+    body: DashboardConfig,
+    user: User = Depends(get_current_user_from_cookie),
+    db: AsyncSession = Depends(get_db),
+):
+    await db.merge(AppState(key=f"dashboard_layout:{user.id}", value=body.layout))
+    await db.commit()
+    return body
 
 
 class TelegramConfig(BaseModel):

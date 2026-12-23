@@ -1,0 +1,33 @@
+/* Выбор вида дашборда */
+.layout-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-block: 20px 14px }
+.layout-options label {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 7px;
+    background: var(--bg); border: 1px solid #303d51; border-radius: 13px;
+    cursor: pointer; font-size: 14px; padding: 14px 6px;
+}
+.layout-options label:hover { border-color: #59769f }
+.layout-options label:has(:checked) { border-color: var(--blue); background: #102343; box-shadow: inset 0 0 0 1px var(--blue) }
+.layout-options input { margin: 0; width: 16px; height: 16px; accent-color: var(--blue) }
+.layout-options span { position: relative; width: 100%; height: 92px; display: grid; place-content: center }
+.preview-cards { grid-template-columns: repeat(4,20%); gap: 6px; max-width: 200px; margin-inline: 20% }
+.layout-options i { background: #21314b; border: 1px solid #405776; border-radius: 5px }
+.preview-cards i { height: 30px; padding: 6px 12% }
+.preview-cards i:first-child { background: #1d4985; border-color: #3675c4 }
+.preview-cards i::before,.preview-cards i::after { content: ''; display: block; width: 40%; height: 3px; border-radius: 1px; background: var(--blue) }
+.preview-cards i::after { width: 90%; margin-top: 6px; background: #a3b6d2 }
+.preview-vehicle { background: radial-gradient(ellipse closest-side,#1850a788,transparent) }
+.preview-vehicle img { width: 100%; max-width: 136px; height: auto; margin: auto }
+.preview-vehicle i { position: absolute; width: 26px; height: 13px; top: 0; right: 59%; border-color: #5285c6 }
+.preview-vehicle i:nth-of-type(2) { left: 59% }
+.preview-vehicle i:last-child { inset: auto auto 0 50%; width: 32px; transform: translateX(-50%) }
+.preview-vehicle i::before { content: ''; position: absolute; width: 1px; height: 16px; background: #83b9ff; left: 50%; top: 100% }
+.preview-vehicle i:last-child::before { top: auto; bottom: 100% }
+.appearance .actions { justify-content: space-between; font-size: 14px; min-height: 24px }
+.appearance .actions p { margin: 0 }
+.appearance .actions a { margin-left: auto }
+@media (max-width: 640px) {
+    .layout-options { gap: 8px }
+    .layout-options label { font-size: 12px; gap: 6px 4px }
+    .preview-cards { margin-inline: 5%; gap: 4px }
+    .preview-cards i { height: 24px; padding-block: 4px }
+}

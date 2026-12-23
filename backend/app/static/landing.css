@@ -19,48 +19,7 @@ h1 span { color: #5092ff }
 .privacy { color: var(--subtle) }
 .privacy svg { color: #92aaca }
 
-/* Плашки и линии привязаны к одной системе координат с фотографией. */
-.vehicle {
-    width: 106%;
-    aspect-ratio: 680/500;
-    position: relative;
-    container-type: inline-size;
-}
-.vehicle::before,.vehicle::after { content: ''; position: absolute; pointer-events: none; z-index: -1 }
-.vehicle::before {
-    inset: -23% -36%;
-    background: radial-gradient(ellipse closest-side at 53% 54%, #154aa2a6, #10367766 51%, transparent 100%);
-}
-.vehicle::after {
-    inset: -10% -19%;
-    background: radial-gradient(circle,#82b9ff40 .9px,transparent 1.2px) center / 22px 22px;
-    mask-image: radial-gradient(ellipse closest-side,black 42%,transparent 100%);
-}
-.vehicle img { position: absolute; width: 100%; height: auto; top: 18%; left: 0; filter: drop-shadow(0 20px 14px #0008) }
-.connectors { position: absolute; inset: 0; width: 100%; fill: #4189ff; stroke: #e0efff; stroke-width: 2 }
-.connectors path { fill: none; stroke: #82bfff; stroke-width: 1.4 }
-.halo { stroke: #a3d0ff80; fill: #2a81ff63; stroke-width: 1 }
-.reading {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 1.8cqw;
-    padding: 1.7cqw 2.45cqw;
-    background: linear-gradient(115deg,#192b46e6,#111c2eed);
-    border: 1px solid #84b5f25c;
-    box-shadow: inset 0 1px #ffffff08,0 8px 30px #0004;
-    backdrop-filter: blur(12px);
-    border-radius: 2.2cqw;
-    color: #c1ccdf;
-    font-size: 2cqw;
-    line-height: 1.4;
-}
-.reading .icon { width: 3.9cqw; height: 3.9cqw; color: #69acff }
-.reading strong { display: block; font-size: 3.1cqw; color: white; font-weight: 750; letter-spacing: -.02em }
-.reading small { font-size: .79em; font-weight: 600 }
-.tank { left: 10.3%; bottom: 79.6% }
-.voltage { left: 69%; bottom: 80.2% }
-.distance { left: 41%; top: 86% }
+.hero .vehicle { width: 106% }
 
 #features { display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; scroll-margin-top: 40px }
 article.card { background: linear-gradient(125deg,#131c2a,#101620); padding: clamp(19px,2vw,28px) }
@@ -101,10 +60,7 @@ footer a:last-child { margin-left: auto }
     .intro p { margin-inline: auto; width: 100% }
     .intro .actions { justify-content: center; margin: 24px 0 14px }
     h1 { margin: 16px 0; font-size: clamp(32px,9.7vw,54px) }
-    .vehicle { width: min(108%,590px) }
-    .reading { font-size: max(11px,2cqw); padding: 1.4cqw 2.1cqw }
-    .reading strong { font-size: max(14px,3.1cqw) }
-    .reading .icon { width: max(18px,3.9cqw); height: max(18px,3.9cqw) }
+    .hero .vehicle { width: min(108%,590px) }
     .info { grid-template-columns: 1fr; padding-block: 48px; gap: 28px }
 }
 @media (max-width: 580px) {

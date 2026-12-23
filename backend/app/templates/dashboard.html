@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Дашборд — Carp{% endblock %}
+{% set visual = layout == 'vehicle' %}
+{% block head %}
+{% if visual %}<link rel="stylesheet" href="/static/vehicle.css">{% endif %}
+{% endblock %}
 {% block content %}
 <div x-data="dashboard()">
     <div class="page-head">
@@ -31,8 +35,18 @@
     <p class="notice">Данные не обновляются. Проверьте <a href="/setup">подключение StarLine</a> и нажмите «Собрать сейчас».</p>
     {% endif %}
 
-    {% if car %}
-    <section class="metrics" aria-label="Последние известные показания">
+    {% if car or visual %}
+    <section class="{{ 'instrument-panel' if visual else 'metrics' }}" aria-label="Последние известные показания">
+        {% if visual %}
+        {% from "vehicle.html" import vehicle %}
+        {% set litres = latest.fuel_litres if latest else none %}
+        {% set fuel = litres if litres is not none else latest.fuel_percent if latest else none %}
+        {{ vehicle('Показания автомобиля',
+                   '%g'|format(fuel) if fuel is not none else none, 'л' if litres is not none else '%',
+                   battery.value if battery else none, battery.unit if battery else none,
+                   '{:,}'.format(current_km).replace(',', '\u00a0') if current_km is not none else none,
+                   low=battery and battery.low, sides=true) }}
+        {% else %}
         <div class="card">
             <h2>{{ icon('gauge') }} Пробег</h2>
             <strong x-text="currentKm != null ? currentKm.toLocaleString('ru-RU') + ' км' : '—'"></strong>
@@ -41,6 +55,7 @@
             <h2>{{ icon('fuel') }} Топливо</h2>
             <strong x-text="latest?.fuel_litres != null ? latest.fuel_litres + ' л' : '—'"></strong>
         </div>
+        {% endif %}
         <div class="card">
             <h2>{{ icon('timer') }} Моточасы</h2>
             <strong x-text="motohoursDisplay"></strong>
@@ -49,17 +64,23 @@
         <div class="card">
             <h2>{{ icon('power') }} Двигатель</h2>
             <strong :class="latest?.engine_on && 'good'" x-text="latest?.engine_on == null ? '—' : (latest.engine_on ? 'Заведён' : 'Заглушен')"></strong>
+            {% if visual and latest and latest.etemperature is not none %}
+            <p class="source">Температура <span x-text="fmtTemp(latest.etemperature)"></span></p>
+            {% endif %}
         </div>
     </section>
+    {% endif %}
 
+    {% if car %}
     <h2 class="section-title">Диагностика</h2>
-    <section class="metrics diagnostics" aria-label="Диагностика">
+    <section class="metrics diagnostics{% if visual %} compact{% endif %}" aria-label="Диагностика">
         <div class="card">
             <h3>{{ icon('thermometer') }} Температура</h3>
             {% for label,key in [('Салон','ctemperature'),('Улица','outside_temp'),('Двигатель','etemperature')] %}
             <p class="temp">{{ label }} <b x-text="fmtTemp(latest?.{{ key }})"></b></p>
             {% endfor %}
         </div>
+        {% if not visual %}
         <div class="card">
             <h3>{{ icon('battery-charging') }} АКБ</h3>
             {% if battery %}
@@ -69,6 +90,7 @@
             <strong>—</strong><p>Нет данных</p>
             {% endif %}
         </div>
+        {% endif %}
         <div class="card">
             <h3>{{ icon('activity') }} Ошибки OBD</h3>
             {% if obd_errors %}
@@ -112,9 +134,6 @@
             {% endif %}
         </div>
     </section>
-    {% endif %}
-
-    {% if car %}
     <div class="overview">
         <section class="card upcoming">
             <h2>Ближайшее ТО</h2>

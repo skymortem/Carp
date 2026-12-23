@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.models.user import User
+from app.routers.settings import dashboard_layout
 from app.models.car import Car, DeviceSettings, EngineSession, FuelFill, ObdError, StarSnap, ServicePlan
 from app.services.auth import get_current_user_from_cookie, maybe_user
 from app.services import health
@@ -73,14 +74,10 @@ async def index_page(
 async def dashboard_page(
     request: Request,
     user: User = Depends(get_current_user_from_cookie),
+    layout: str = Depends(dashboard_layout),
     db: AsyncSession = Depends(get_db),
 ):
-    """Дашборд: последние показания, свежесть сбора, план ТО.
-
-    В шаблон уходят только 20 последних снимков (таблица). Графики строятся
-    из /api/series по агрегатам — иначе каждый рендер тянул 2000 строк
-    и история обрывалась на 2000-м снимке (~83 дня при сборе раз в час).
-    """
+    """Дашборд: последние показания, свежесть сбора, план ТО."""
     result = await db.execute(select(Car).where(Car.user_id == user.id).limit(1))
     car = result.scalar_one_or_none()
 
@@ -164,7 +161,7 @@ async def dashboard_page(
         service_plans.sort(key=lambda x: (not x["urgent"], x["name"]))
 
     return HTMLResponse(render("dashboard.html", request=request,
-        user=user, car=car, latest=latest,
+        user=user, car=car, latest=latest, layout=layout,
         freshness=freshness, starline_connected=starline_connected,
         battery=battery, device_settings=device_settings, obd_errors=obd_errors,
         initial_motohours=getattr(car, "initial_motohours", 0) if car else 0,
@@ -253,9 +250,9 @@ async def register_page(request: Request, db: AsyncSession = Depends(get_db)):
 async def setup_page(
     request: Request,
     user: User = Depends(get_current_user_from_cookie),
+    layout: str = Depends(dashboard_layout),
 ):
-    """Страница настройки StarLine подключения."""
-    return HTMLResponse(render("setup.html", request=request, user=user))
+    return HTMLResponse(render("setup.html", request=request, user=user, layout=layout))
 
 
 @router.get("/starline-console", response_class=HTMLResponse)
