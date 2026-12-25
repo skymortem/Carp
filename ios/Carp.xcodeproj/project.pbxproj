@@ -1,0 +1,408 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0DD1DE64F313E62583108272 /* Maintenance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8F0ED4AFDA5CB4F36BC08F6 /* Maintenance.swift */; };
+		0E6552B775E526C1E064C2E5 /* CarpManrope-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A7FBCA10026446B040D3E2E /* CarpManrope-Medium.ttf */; };
+		1C4EAFFCABB48E220A2E37FA /* Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C266AFE73AE86C46D925BCC /* Client.swift */; };
+		2057C6878842FDD8B9A684D0 /* Console.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D47CFD78510283E7ECF8308 /* Console.swift */; };
+		226CCE345F4EE68FC31109EF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF600ADFDAE4983897ABF88E /* Assets.xcassets */; };
+		3451C90448C9EF52C348FDC1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F3B35E009D1495667CB862 /* SettingsView.swift */; };
+		4372AD04B6F27EAA7B753F8E /* Lucide-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1043C7A29408C5730C8568EE /* Lucide-LICENSE.txt */; };
+		63D79EAB9DC8D701B387FECB /* CarpManrope-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E181396FE6A3FE5CF5863D60 /* CarpManrope-Bold.ttf */; };
+		6480B0E32FB2ED4B44FF6C61 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B1E5907894219C8BF10A4DC /* Foundation.framework */; };
+		92FDF5444D86E2FC8B59E9F7 /* Reports.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7CD381A49DCCFE9A25A876 /* Reports.swift */; };
+		96D64E9E8E2C5C99163AD206 /* CarpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648D5E20B763DD78FD8B4CB5 /* CarpApp.swift */; };
+		97616D7925B4A36D19ACA517 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A2FD5A8048E88D2DA58CE5D /* DashboardView.swift */; };
+		ACDD1DBC9D8FB9D712D47EE9 /* MaintenanceForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A0DB0D3D493FBB8D83381CF /* MaintenanceForm.swift */; };
+		AF051CE2746637F90C94F53F /* CarpManrope-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 24809E984C1EF65586E80E52 /* CarpManrope-ExtraBold.ttf */; };
+		CB81A61716BF86DEC4CF8224 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3B294C68BEF2A5D85FD4A /* Store.swift */; };
+		CBA66493E987FE34E95D1EBD /* Vehicle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */; };
+		D0C2C4727F1056549DE8EA41 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0951056BA086F19BCC75AA /* Models.swift */; };
+		D404A15DE2F218BA05E887AB /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F2277795C2357C912ADD5FB /* Design.swift */; };
+		F9C113B1CF45BE2BC868E2FA /* Manrope-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0CC8FCD89E659B28ADAD6587 /* Manrope-LICENSE.txt */; };
+		FACCB1DB542AB77B57795BDC /* tiguan.webp in Resources */ = {isa = PBXBuildFile; fileRef = DB822AA822216E49F27A9379 /* tiguan.webp */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0CC8FCD89E659B28ADAD6587 /* Manrope-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Manrope-LICENSE.txt"; sourceTree = "<group>"; };
+		1043C7A29408C5730C8568EE /* Lucide-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Lucide-LICENSE.txt"; sourceTree = "<group>"; };
+		1B665813117946D3E1A86071 /* Carp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Carp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D0951056BA086F19BCC75AA /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		24809E984C1EF65586E80E52 /* CarpManrope-ExtraBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "CarpManrope-ExtraBold.ttf"; sourceTree = "<group>"; };
+		2C266AFE73AE86C46D925BCC /* Client.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
+		2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Vehicle.swift; sourceTree = "<group>"; };
+		3B1E5907894219C8BF10A4DC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		59F3B294C68BEF2A5D85FD4A /* Store.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		648D5E20B763DD78FD8B4CB5 /* CarpApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarpApp.swift; sourceTree = "<group>"; };
+		6A2FD5A8048E88D2DA58CE5D /* DashboardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		6D47CFD78510283E7ECF8308 /* Console.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
+		8A0DB0D3D493FBB8D83381CF /* MaintenanceForm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MaintenanceForm.swift; sourceTree = "<group>"; };
+		9A7FBCA10026446B040D3E2E /* CarpManrope-Medium.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "CarpManrope-Medium.ttf"; sourceTree = "<group>"; };
+		9F2277795C2357C912ADD5FB /* Design.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		B82FF1ACC42B1B4F2A0F2E86 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B8F0ED4AFDA5CB4F36BC08F6 /* Maintenance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Maintenance.swift; sourceTree = "<group>"; };
+		CF600ADFDAE4983897ABF88E /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CF7CD381A49DCCFE9A25A876 /* Reports.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Reports.swift; sourceTree = "<group>"; };
+		D6F3B35E009D1495667CB862 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		DB822AA822216E49F27A9379 /* tiguan.webp */ = {isa = PBXFileReference; includeInIndex = 1; name = tiguan.webp; path = ../backend/app/static/tiguan.webp; sourceTree = "<group>"; };
+		E181396FE6A3FE5CF5863D60 /* CarpManrope-Bold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "CarpManrope-Bold.ttf"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		78D19D37B6CE97A810D85990 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6480B0E32FB2ED4B44FF6C61 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1A38A054925AF21713CC8354 = {
+			isa = PBXGroup;
+			children = (
+				AC4AC7F326EF685C431EE0D5 /* Products */,
+				F46346823E481D73A7588BC8 /* Frameworks */,
+				C3E603338E12EBFCB99602F1 /* Carp */,
+				DB822AA822216E49F27A9379 /* tiguan.webp */,
+			);
+			sourceTree = "<group>";
+		};
+		2811FFE79002656D71FE8DC9 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				2C266AFE73AE86C46D925BCC /* Client.swift */,
+				8A0DB0D3D493FBB8D83381CF /* MaintenanceForm.swift */,
+				1D0951056BA086F19BCC75AA /* Models.swift */,
+			);
+			name = Core;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		96E2C3C43B239B633DD22292 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				3B1E5907894219C8BF10A4DC /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		AC4AC7F326EF685C431EE0D5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1B665813117946D3E1A86071 /* Carp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C3E603338E12EBFCB99602F1 /* Carp */ = {
+			isa = PBXGroup;
+			children = (
+				2811FFE79002656D71FE8DC9 /* Core */,
+				648D5E20B763DD78FD8B4CB5 /* CarpApp.swift */,
+				6D47CFD78510283E7ECF8308 /* Console.swift */,
+				6A2FD5A8048E88D2DA58CE5D /* DashboardView.swift */,
+				9F2277795C2357C912ADD5FB /* Design.swift */,
+				B8F0ED4AFDA5CB4F36BC08F6 /* Maintenance.swift */,
+				CF7CD381A49DCCFE9A25A876 /* Reports.swift */,
+				D6F3B35E009D1495667CB862 /* SettingsView.swift */,
+				59F3B294C68BEF2A5D85FD4A /* Store.swift */,
+				2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */,
+				B82FF1ACC42B1B4F2A0F2E86 /* Info.plist */,
+				CF600ADFDAE4983897ABF88E /* Assets.xcassets */,
+				E181396FE6A3FE5CF5863D60 /* CarpManrope-Bold.ttf */,
+				24809E984C1EF65586E80E52 /* CarpManrope-ExtraBold.ttf */,
+				9A7FBCA10026446B040D3E2E /* CarpManrope-Medium.ttf */,
+				1043C7A29408C5730C8568EE /* Lucide-LICENSE.txt */,
+				0CC8FCD89E659B28ADAD6587 /* Manrope-LICENSE.txt */,
+			);
+			name = Carp;
+			path = Carp;
+			sourceTree = "<group>";
+		};
+		F46346823E481D73A7588BC8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				96E2C3C43B239B633DD22292 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AC5AFFB8229A96C8395AD226 /* Carp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 79A18B55D3F8C4B8EB921F6C /* Build configuration list for PBXNativeTarget "Carp" */;
+			buildPhases = (
+				BF8D63498A8D22C62A229F99 /* Sources */,
+				78D19D37B6CE97A810D85990 /* Frameworks */,
+				E1C82A461FDF7EF9ADC7E518 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Carp;
+			productName = Carp;
+			productReference = 1B665813117946D3E1A86071 /* Carp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F64DB90098529D8282342A76 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = CA9E576B9207B486EFB649E9 /* Build configuration list for PBXProject "Carp" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				Base,
+			);
+			mainGroup = 1A38A054925AF21713CC8354;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = AC4AC7F326EF685C431EE0D5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AC5AFFB8229A96C8395AD226 /* Carp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E1C82A461FDF7EF9ADC7E518 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				226CCE345F4EE68FC31109EF /* Assets.xcassets in Resources */,
+				63D79EAB9DC8D701B387FECB /* CarpManrope-Bold.ttf in Resources */,
+				AF051CE2746637F90C94F53F /* CarpManrope-ExtraBold.ttf in Resources */,
+				0E6552B775E526C1E064C2E5 /* CarpManrope-Medium.ttf in Resources */,
+				4372AD04B6F27EAA7B753F8E /* Lucide-LICENSE.txt in Resources */,
+				F9C113B1CF45BE2BC868E2FA /* Manrope-LICENSE.txt in Resources */,
+				FACCB1DB542AB77B57795BDC /* tiguan.webp in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BF8D63498A8D22C62A229F99 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				96D64E9E8E2C5C99163AD206 /* CarpApp.swift in Sources */,
+				2057C6878842FDD8B9A684D0 /* Console.swift in Sources */,
+				1C4EAFFCABB48E220A2E37FA /* Client.swift in Sources */,
+				ACDD1DBC9D8FB9D712D47EE9 /* MaintenanceForm.swift in Sources */,
+				D0C2C4727F1056549DE8EA41 /* Models.swift in Sources */,
+				97616D7925B4A36D19ACA517 /* DashboardView.swift in Sources */,
+				D404A15DE2F218BA05E887AB /* Design.swift in Sources */,
+				0DD1DE64F313E62583108272 /* Maintenance.swift in Sources */,
+				92FDF5444D86E2FC8B59E9F7 /* Reports.swift in Sources */,
+				3451C90448C9EF52C348FDC1 /* SettingsView.swift in Sources */,
+				CB81A61716BF86DEC4CF8224 /* Store.swift in Sources */,
+				CBA66493E987FE34E95D1EBD /* Vehicle.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		25116D9140E8B004CBA031F9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		400A82019A0AB2164AF6B279 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Carp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.skymortem.carp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		410F47582426431F7404A831 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FAB254048416089F285C9865 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Carp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.skymortem.carp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		79A18B55D3F8C4B8EB921F6C /* Build configuration list for PBXNativeTarget "Carp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				400A82019A0AB2164AF6B279 /* Release */,
+				FAB254048416089F285C9865 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CA9E576B9207B486EFB649E9 /* Build configuration list for PBXProject "Carp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				410F47582426431F7404A831 /* Debug */,
+				25116D9140E8B004CBA031F9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F64DB90098529D8282342A76 /* Project object */;
+}

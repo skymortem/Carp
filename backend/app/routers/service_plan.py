@@ -164,16 +164,13 @@ async def delete_plan(
     return {"ok": True}
 
 
-@router.get("/page", response_class=HTMLResponse)
-async def service_plan_page(
-    request: Request,
+async def plan_context(
     user: User = Depends(get_current_user_from_cookie),
     db: AsyncSession = Depends(get_db),
 ):
     car = await db.scalar(select(Car).where(Car.user_id == user.id).limit(1))
     if car is None:
-        return HTMLResponse(render("service_plan.html", request=request,
-            user=user, car=None, plans=[]))
+        return dict(user=user, car=None, plans=[])
     current_km, current_mh = await current_readings(db, car.id)
 
     result = await db.execute(select(ServicePlan).where(ServicePlan.car_id == car.id))
@@ -194,9 +191,18 @@ async def service_plan_page(
             **state,
         })
 
-    return HTMLResponse(render("service_plan.html", request=request,
-        user=user, car=car, plans=plans_data,
-        current_km=current_km, current_mh=current_mh))
+    return dict(user=user, car=car, plans=plans_data,
+                current_km=current_km, current_mh=current_mh)
+
+
+@router.get("/page", response_class=HTMLResponse)
+async def service_plan_page(request: Request, context: dict = Depends(plan_context)):
+    return HTMLResponse(render("service_plan.html", request=request, **context))
+
+
+@router.get("/plans")
+async def list_plans(context: dict = Depends(plan_context)):
+    return context["plans"]
 
 
 @router.get("/history")

@@ -48,6 +48,11 @@ def set_session_cookie(response: Response, request: Request, user_id: int) -> No
     )
 
 
+@router.get("/registration")
+async def registration_status(db: AsyncSession = Depends(get_db)):
+    return {"available": await db.scalar(select(User.id).limit(1)) is None}
+
+
 @router.post("/register")
 async def register(body: RegisterForm, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     # This installation has one owner. Existing installations keep their data.

@@ -31,3 +31,9 @@ Thumbs.db
 # Рабочие заметки — не для публичного репозитория
 docs/WIP.md
 /AGENTS.md
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+ios/build/

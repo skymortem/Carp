@@ -86,9 +86,7 @@ async def index_page(
     return HTMLResponse(render("index.html", request=request, owner_exists=owner_exists))
 
 
-@router.get("/dashboard", response_class=HTMLResponse)
-async def dashboard_page(
-    request: Request,
+async def dashboard_context(
     user: User = Depends(get_current_user_from_cookie),
     layout: str = Depends(dashboard_layout),
     db: AsyncSession = Depends(get_db),
@@ -200,7 +198,7 @@ async def dashboard_page(
         )).one()
         fuel_totals = {"count": total_count or 0, "litres": total_litres or 0.0, "cost": total_cost or 0.0}
 
-    return HTMLResponse(render("dashboard.html", request=request,
+    return dict(
         user=user, car=car, latest=latest, layout=layout,
         freshness=freshness, starline_connected=starline_connected,
         fuel=describe_fuel(latest), lights_until=lights_until,
@@ -211,7 +209,63 @@ async def dashboard_page(
         fuel_fills=fuel_fills, fuel_totals=fuel_totals, collect_error=collect_error,
         autostart_hours=format_hours(autostart), engine_source=engine_source, activity=activity,
         obd_status=obd_status, start_status=start_status,
-        collect_interval_minutes=interval))
+        collect_interval_minutes=interval)
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+async def dashboard_page(request: Request, context: dict = Depends(dashboard_context)):
+    return HTMLResponse(render("dashboard.html", request=request, **context))
+
+
+def start_conditions(device):
+    if not device or not device.start_success_at:
+        return None
+    conditions = []
+    if device.r_start_temp_on:
+        temp = device.r_start_temp
+        conditions.append("по температуре" + (f" {temp} °C" if temp is not None else ""))
+    if device.r_start_period_on:
+        hours = device.r_start_period_h
+        conditions.append(f"каждые {hours} ч" if hours else "по таймеру")
+    if device.r_start_battery_on:
+        value = device.r_start_battery
+        volts = value / 100 if value and value > 100 else value
+        conditions.append("по напряжению АКБ" + (f" {volts:.1f} В" if volts is not None else ""))
+    if device.r_start_cron_on:
+        conditions.append("по расписанию")
+    return {"active": device.r_start_active, "conditions": conditions}
+
+
+@router.get("/api/dashboard")
+async def dashboard_data(context: dict = Depends(dashboard_context)):
+    """Only display fields. Never serialize ORM objects or Telegram message IDs."""
+    car = context["car"]
+    snap = context["latest"]
+    activity = context["activity"]
+    device = context["device_settings"]
+    return {
+        **{key: context[key] for key in (
+            "layout", "current_km", "current_mh", "fuel", "battery", "freshness",
+            "service_plans", "fuel_totals", "obd_status", "start_status",
+            "engine_source", "autostart_hours", "lights_until",
+        )},
+        "car_name": car.name if car else None,
+        "device_id": car.starline_device_id if car else None,
+        "latest": {key: snap[key] for key in (
+            "id", "is_armed", "engine_on", "ctemperature", "etemperature", "outside_temp",
+        )} if snap else None,
+        "activity_at": activity[0].replace(tzinfo=timezone.utc) if activity else None,
+        "collect_failed_at": (context["collect_error"] or {}).get("at"),
+        "collection_failed": bool(context["collect_error"]),
+        "start": start_conditions(device),
+        "obd_checked": bool(device and device.obd_checked_at),
+        "obd_errors": [{"code": e.code, "description": e.description} for e in context["obd_errors"]],
+        "fuel_fills": [{
+            "id": f.id, "detected_at": f.detected_at.replace(tzinfo=timezone.utc),
+            "volume_litres": f.volume_litres, "price_per_litre": f.price_per_litre,
+            "total_cost": f.total_cost, "status": f.status,
+        } for f in context["fuel_fills"]],
+    }
 
 
 def daily_distances(car_id, since):
