@@ -15,18 +15,19 @@
                       pull === 1 ? 'Отпустите для обновления' : pull ? 'Потяните вниз' : ''"></span>
     </div>
     {% endif %}
-    <div class="page-head">
+    <div class="page-head dashboard-head">
         <div>
             <h1>{{ car.name if car and car.name else 'Дашборд' }}</h1>
             {% if freshness %}
             <div class="freshness {{ freshness.state }}" title="{{ freshness.label }}">
                 <span>Снимок · <span x-text="freshnessText">{{ freshness.age_text }}</span></span>
-                · сбор раз в {{ collect_interval_minutes }} мин
+                <span class="collection-interval">· сбор раз в {{ collect_interval_minutes }} мин</span>
             </div>
             {% endif %}
         </div>
         {% if starline_connected %}
-        <button @click="fetchStarLine()" :disabled="loading" class="btn-primary collect-now">
+        <button @click="fetchStarLine()" :disabled="loading" class="btn-primary collect-now"
+                aria-label="Собрать сейчас" :aria-busy="loading">
             {{ icon('refresh-cw',17) }} <span x-text="loading ? 'Загрузка…' : 'Собрать сейчас'">Собрать сейчас</span>
         </button>
         {% endif %}
@@ -196,6 +197,7 @@
 <script>
     const latestSnap = {{ latest|tojson }};
     const freshnessState = {
+        activityTs: {{ ((activity[0].isoformat() ~ 'Z') if activity else None)|tojson }},
         lastTs: {{ (freshness.last_ts.isoformat() if freshness and freshness.last_ts else None)|tojson }},
     };
 
@@ -206,6 +208,7 @@
             loading: false,
             pull: 0,
             latest: latestSnap,
+            activityText: '',
             freshnessText: {{ (freshness.age_text if freshness else 'нет данных')|tojson }},
             get motohoursDisplay() {
                 const m = this.currentMh;
@@ -223,9 +226,13 @@
             init() {
                 window.enablePullRefresh?.(this);
                 // Возраст данных тикает сам — иначе «5 мин назад» врёт через час.
-                if (!freshnessState.lastTs) return;
-                const last = new Date(freshnessState.lastTs);
-                const tick = () => { this.freshnessText = humanizeAge(last); };
+                const last = freshnessState.lastTs && new Date(freshnessState.lastTs);
+                const activity = freshnessState.activityTs && new Date(freshnessState.activityTs);
+                if (!last && !activity) return;
+                const tick = () => {
+                    if (last) this.freshnessText = humanizeAge(last);
+                    if (activity) this.activityText = humanizeAge(activity);
+                };
                 tick();
                 setInterval(tick, 30000);
             },

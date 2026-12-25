@@ -17,9 +17,11 @@
 html.pull-enabled { overscroll-behavior-y: none }
 .pull-status,.collect-pull,.pull-enabled .collect-click { display: none }
 .pull-enabled .collect-pull { display: inline }
-.pull-enabled .collect-now:not(:focus-visible) {
-    position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap;
+@media (width > 850px) {
+    .pull-enabled .collect-now:not(:focus-visible) {
+        position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap;
+    }
 }
 .pull-enabled .pull-status {
     display: flex; align-items: center; justify-content: center; gap: 9px;
@@ -163,4 +165,48 @@ body:has(dialog[open]) { overflow: hidden }
 @media (max-width: 374px) {
     .metrics strong { font-size: 16px }
     .diagnostics { grid-template-columns: minmax(0,1fr) }
+}
+
+.bottom-nav, .mobile-settings, .mobile-activity { display: none }
+@media (max-width: 850px) {
+    html:has(.bottom-nav) {
+        --nav-height: 76px;
+        scroll-padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px);
+    }
+    .account-header, .dashboard-link, .collection-interval { display: none }
+    .account { padding-block: 24px calc(var(--nav-height) + 24px) }
+    .account h1 { font-size: 23px }
+    .dashboard-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px }
+    .dashboard-head .collect-now {
+        width: 44px; height: 44px; min-height: 44px; padding: 0;
+        border: 0; border-radius: 50%; background: #142239; box-shadow: none; color: var(--blue);
+    }
+    .dashboard-head .collect-now span { display: none }
+    .collect-now .icon { width: 20px; height: 20px }
+    .mobile-settings { display: grid; gap: 12px }
+    .mobile-settings a { display: flex; align-items: center; justify-content: space-between; min-height: 44px }
+    .bottom-nav {
+        display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0;
+        position: fixed; inset: auto 0 0; z-index: 2;
+        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        border-top: 1px solid #293447; background: #101722;
+    }
+    .bottom-nav a {
+        display: grid; place-items: center; align-content: center; gap: 4px;
+        min-height: var(--nav-height); padding: 6px 0; color: #a8b7cc;
+        font-size: 12px; font-weight: 700; line-height: 1.3;
+    }
+    .bottom-nav a:focus-visible { outline-offset: -4px }
+    .bottom-nav span { display: grid; place-items: center; width: 58px; height: 31px; border-radius: 18px }
+    .bottom-nav [aria-current] { color: #7abaff }
+    .bottom-nav [aria-current] span { background: #203b60 }
+}
+@media (max-width: 640px) {
+    .summary-item .service-limit { display: block; font-size: 13px; font-weight: 600 }
+    .summary-item .service-limit::first-letter { text-transform: uppercase }
+    .service-separator { display: none }
+    .summary-item .mobile-activity { display: block; margin-top: 3px; font-size: 11.5px }
+}
+@media (max-width: 850px) and (prefers-reduced-motion: no-preference) {
+    .collect-now:disabled .icon { animation: collect-spin 1s linear infinite }
 }

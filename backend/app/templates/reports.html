@@ -9,7 +9,7 @@
         <h1>Отчёты</h1>
         {% if car and car.name %}<p>{{ car.name }}</p>{% endif %}
     </div>
-    <a href="/dashboard">К дашборду {{ icon('arrow-right',16) }}</a>
+    <a class="dashboard-link" href="/dashboard">К дашборду {{ icon('arrow-right',16) }}</a>
 </div>
 {% if not car %}
 {% include "connect.html" %}

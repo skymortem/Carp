@@ -147,3 +147,31 @@ async def test_styles_and_sprite_use_content_versions(owner):
         response = await owner.get(url)
         assert response.status_code == 200
         assert url.endswith('?v=' + sha256(response.content).hexdigest()[:12])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('path, current', [
+    ('/dashboard', '/dashboard'),
+    ('/service-plan/page', '/service-plan/page'),
+    ('/reports', '/reports'),
+    ('/setup', '/setup'),
+    ('/starline-console', '/setup'),
+])
+async def test_mobile_navigation(owner, path, current):
+    html = (await owner.get(path)).text
+    nav = html.split('<nav class="bottom-nav"', 1)[1].split('</nav>', 1)[0]
+    assert re.findall(r'<a href="(/[^"]+)"', nav) == [
+        '/dashboard', '/service-plan/page', '/reports', '/setup',
+    ]
+    assert nav.count('aria-current=') == 1
+    assert f'href="{current}" aria-current=' in nav
+    if path == '/setup':
+        settings = html.split('<main', 1)[1].split('</main>', 1)[0]
+        assert 'href="/starline-console"' in settings and 'data-logout' in settings
+
+
+@pytest.mark.asyncio
+async def test_public_pages_keep_guest_menu(client):
+    for path in ('/', '/login'):
+        html = (await client.get(path)).text
+        assert 'id="navigation"' in html and 'bottom-nav' not in html

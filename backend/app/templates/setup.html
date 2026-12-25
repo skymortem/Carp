@@ -71,6 +71,11 @@
         </div>
         <p role="status" x-text="telegramMessage" :class="telegramError ? 'danger' : 'good'"></p>
     </form>
+    <section class="card mobile-settings">
+        <h2>Дополнительно</h2>
+        <a href="/starline-console">Консоль StarLine API {{ icon('arrow-right',18) }}</a>
+        <button type="button" class="btn-secondary" data-logout>{{ icon('log-out',17) }} Выйти из аккаунта</button>
+    </section>
 </div>
 <script>
     function setup() {

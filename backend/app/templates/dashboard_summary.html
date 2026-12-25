@@ -16,6 +16,10 @@
         {% else %}
         <strong>Снята с охраны</strong>
         {% endif %}
+        {% if activity %}
+        <small class="mobile-activity">Активность <time datetime="{{ activity[0].isoformat() }}Z"
+            title="{{ activity[1] }}" x-text="activityText">{{ activity[0].strftime('%d.%m %H:%M') }} UTC</time></small>
+        {% endif %}
     </div>
     <div class="summary-item summary-activity">
         <h2>{{ icon('radio',17) }} Последняя активность</h2>
@@ -32,7 +36,7 @@
         {% if next_service and next_service.nearest %}
         <strong>{{ next_service.name }}
             {% if next_service.overdue %}<span class="danger">· пора</span>
-            {% else %}<span class="{{ 'warn' if next_service.soon }}">· через {{ next_service.nearest }}</span>{% endif %}
+            {% else %}<span class="service-limit{{ ' warn' if next_service.soon }}"><span class="service-separator">· </span>через {{ next_service.nearest }}</span>{% endif %}
         </strong>
         {% else %}
         <strong>{{ 'Недостаточно данных' if service_plans else 'Настроить план ТО' }}</strong>

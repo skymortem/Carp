@@ -24,7 +24,7 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-    <header class="site-header">
+    <header class="site-header{% if user %} account-header{% endif %}">
         <div class="wrap toolbar">
             {{ brand() }}
             <nav id="navigation" aria-label="Основное меню">
@@ -41,7 +41,7 @@
             <div class="actions">
                 {% if user %}
                     <span class="username">{{ user.username }}</span>
-                    <button class="btn-secondary" id="logout">{{ icon('log-out',17) }} Выйти</button>
+                    <button class="btn-secondary" data-logout>{{ icon('log-out',17) }} Выйти</button>
                 {% elif path == '/login' %}
                     <a class="btn-secondary" href="/">На главную</a>
                 {% else %}
@@ -56,6 +56,21 @@
     <main class="wrap {% if user %}account{% endif %}">
         {% block content %}{% endblock %}
     </main>
+    {% if user %}
+    <nav class="bottom-nav" aria-label="Основное меню">
+        {% set tab = '/setup' if path == '/starline-console' else path %}
+        {% for url, label, glyph in [
+            ('/dashboard', 'Авто', 'gauge'),
+            ('/service-plan/page', 'ТО', 'wrench'),
+            ('/reports', 'Отчёты', 'chart-no-axes-combined'),
+            ('/setup', 'Настройки', 'settings-2')
+        ] %}
+        <a href="{{ url }}"{% if tab == url %} aria-current="{{ 'page' if path == url else 'location' }}"{% endif %}>
+            <span>{{ icon(glyph,23) }}</span>{{ label }}
+        </a>
+        {% endfor %}
+    </nav>
+    {% endif %}
     <script>
         const menu = document.querySelector('.menu');
         const nav = document.getElementById('navigation');
@@ -80,13 +95,14 @@
                 menu.focus();
             }
         });
-        document.getElementById('logout')?.addEventListener('click', async () => {
+        async function logout() {
             try {
                 const r = await fetch('/auth/logout', {method:'POST'});
                 if (r.ok) return location.replace('/');
             } catch {}
             alert('Не удалось выйти. Проверьте соединение и повторите попытку.');
-        });
+        }
+        document.querySelectorAll('[data-logout]').forEach(button => button.addEventListener('click', logout));
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
         }

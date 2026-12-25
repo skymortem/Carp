@@ -15,7 +15,7 @@ function enablePullRefresh(dashboard) {
         if (!mobile.matches || dashboard.loading || !atTop() ||
             event.touches.length !== 1 || window.visualViewport?.scale > 1.01 ||
             document.querySelector('nav.open') ||
-            event.target.closest?.('button, input, select, textarea, .table-wrap')) return;
+            event.target.closest?.('button, input, select, textarea, .table-wrap, .bottom-nav')) return;
 
         const { clientX, clientY } = event.touches[0];
         start = { clientX, clientY };
