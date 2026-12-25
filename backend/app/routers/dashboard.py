@@ -37,6 +37,18 @@ def diagnostic_status(checked, success):
     return None
 
 
+def describe_fuel(latest):
+    """Порог относится к отображаемой единице, ёмкость бака неизвестна."""
+    if latest:
+        litres = latest["fuel_litres"]
+        percent = latest["fuel_percent"]
+        if litres is not None and 0 <= litres < float("inf"):
+            return {"value": f"{litres:g}", "unit": "л", "low": litres <= 8}
+        if percent is not None and 0 <= percent <= 100:
+            return {"value": f"{percent:g}", "unit": "%", "low": percent <= 15}
+    return None
+
+
 def describe_battery(raw_value, raw_type) -> Optional[dict]:
     """АКБ: StarLine отдаёт либо вольты, либо проценты.
 
@@ -99,6 +111,7 @@ async def dashboard_page(
     autostart = None
     engine_source = None
     activity = None
+    lights_until = None
     interval = max(30, settings.collect_interval_minutes)
     obd_status = start_status = "Нет данных"
 
@@ -138,6 +151,20 @@ async def dashboard_page(
                    func.max(EngineSession.ended_at)).where(EngineSession.car_id == car.id)
         )).one()
         activity = last_activity(car.last_activity_at, started, ended)
+        # state.ign сообщает только о зажигании. Нужен также подтверждённый
+        # запуск без последующей остановки и недавний снимок.
+        now = naive_utcnow()
+        if (layout == "vehicle" and starline_connected and not collect_error
+                and newest and newest.engine_on and started and (not ended or ended < started)
+                and started <= newest.ts <= now < newest.ts + timedelta(minutes=10)):
+            run = await db.scalar(select(EngineSession).where(
+                EngineSession.car_id == car.id, EngineSession.started_at == started,
+                EngineSession.ended_at.is_(None),
+            ))
+            if run and (run.start_event in enginetime.ENGINE_ON or
+                        (run.autostart_at and run.autostart_at <= newest.ts)):
+                lights_until = (newest.ts + timedelta(minutes=10)).replace(tzinfo=timezone.utc)
+
         engine_source, measured_at = (await db.execute(
             select(StarSnap.motohours_source, StarSnap.ts).where(
                 StarSnap.car_id == car.id, StarSnap.motohours_minutes.isnot(None)
@@ -176,6 +203,7 @@ async def dashboard_page(
     return HTMLResponse(render("dashboard.html", request=request,
         user=user, car=car, latest=latest, layout=layout,
         freshness=freshness, starline_connected=starline_connected,
+        fuel=describe_fuel(latest), lights_until=lights_until,
         battery=battery, device_settings=device_settings, obd_errors=obd_errors,
         initial_motohours=getattr(car, "initial_motohours", 0) if car else 0,
         motohours_reset_at=getattr(car, "motohours_reset_at", None) if car else None,

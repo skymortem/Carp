@@ -42,24 +42,23 @@
     {% endif %}
 
     {% if car or visual %}
-    <section class="{{ 'instrument-panel' if visual else 'metrics' }}" aria-label="Последние известные показания">
+    <section :class="{ refreshed }" class="{{ 'instrument-panel' if visual else 'metrics' }}" aria-label="Последние известные показания">
         {% if visual %}
         {% from "vehicle.html" import vehicle %}
-        {% set litres = latest.fuel_litres if latest else none %}
-        {% set fuel = litres if litres is not none else latest.fuel_percent if latest else none %}
         {{ vehicle('Показания автомобиля',
-                   '%g'|format(fuel) if fuel is not none else none, 'л' if litres is not none else '%',
+                   fuel.value if fuel else none, fuel.unit if fuel else none,
                    battery.value if battery else none, battery.unit if battery else none,
                    '{:,}'.format(current_km).replace(',', '\u00a0') if current_km is not none else none,
-                   low=battery and battery.low, sides=true) }}
+                   low=battery and battery.low, sides=true, low_fuel=fuel and fuel.low, lights=lights_until) }}
         {% else %}
         <div class="card">
             <h2>{{ icon('gauge') }} Пробег</h2>
             <strong x-text="currentKm != null ? currentKm.toLocaleString('ru-RU') + ' км' : '—'"></strong>
         </div>
-        <div class="card">
+        <div class="card{% if fuel and fuel.low %} low-fuel{% endif %}">
             <h2>{{ icon('fuel') }} Топливо</h2>
-            <strong x-text="latest?.fuel_litres != null ? latest.fuel_litres + ' л' : '—'"></strong>
+            <strong>{{ fuel.value ~ ' ' ~ fuel.unit if fuel else '—' }}</strong>
+            {% if fuel and fuel.low %}<p class="warn">Мало топлива</p>{% endif %}
         </div>
         {% endif %}
         <div class="card">
@@ -196,6 +195,8 @@
 {% if starline_connected %}<script src="{{ assets['pull-refresh.js'] }}"></script>{% endif %}
 <script>
     const latestSnap = {{ latest|tojson }};
+    const refreshKey = 'carp:before-refresh';
+    const lightsUntil = Date.parse({{ (lights_until.isoformat() if lights_until else None)|tojson }});
     const freshnessState = {
         activityTs: {{ ((activity[0].isoformat() ~ 'Z') if activity else None)|tojson }},
         lastTs: {{ (freshness.last_ts.isoformat() if freshness and freshness.last_ts else None)|tojson }},
@@ -206,6 +207,8 @@
             currentKm: {{ current_km|tojson }},
             currentMh: {{ current_mh|tojson }},
             loading: false,
+            refreshed: false,
+            lightsOn: false,
             pull: 0,
             latest: latestSnap,
             activityText: '',
@@ -225,6 +228,15 @@
             },
             init() {
                 window.enablePullRefresh?.(this);
+                try {
+                    const previous = sessionStorage.getItem(refreshKey);
+                    sessionStorage.removeItem(refreshKey);
+                    this.refreshed = previous !== null && !!this.latest && previous !== String(this.latest.id);
+                } catch { /* Хранилище вкладки может быть недоступно. */ }
+                if (lightsUntil > Date.now()) {
+                    this.lightsOn = true;
+                    setTimeout(() => { this.lightsOn = false; }, lightsUntil - Date.now());
+                }
                 // Возраст данных тикает сам — иначе «5 мин назад» врёт через час.
                 const last = freshnessState.lastTs && new Date(freshnessState.lastTs);
                 const activity = freshnessState.activityTs && new Date(freshnessState.activityTs);
@@ -242,7 +254,10 @@
                 try {
                     const r = await fetch('/starline/fetch', {method:'POST'});
                     const d = await r.json();
-                    if (r.ok && d.ok) return location.reload();
+                    if (r.ok && d.ok) {
+                        try { sessionStorage.setItem(refreshKey, String(this.latest?.id)); } catch {}
+                        return location.reload();
+                    }
                     alert('Ошибка: ' + (d.detail || 'неизвестно'));
                 } catch(e) { alert('Ошибка сети: ' + e); }
                 this.loading = false;

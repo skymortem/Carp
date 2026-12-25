@@ -74,3 +74,65 @@ async def test_vehicle_before_connection_does_not_use_landing_examples(client):
     client.cookies.clear()
     landing = (await client.get('/')).text
     assert '84 320 <small>км</small>' in landing and 'side-lines' not in landing
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('layout', ['cards', 'vehicle'])
+async def test_fuel_warning_uses_displayed_unit(owner, layout):
+    await owner.post('/settings/dashboard', json={'layout': layout})
+    now = datetime.now(timezone.utc)
+    async with async_session() as db:
+        for i, (litres, percent, low) in enumerate([
+            (None, None, False), (0, 40, True), (8, None, True), (8.1, 10, False),
+            (None, 15, True), (None, 16, False), (-1, 101, False),
+        ]):
+            db.add(StarSnap(car_id=1, ts=now + timedelta(seconds=i),
+                            fuel_litres=litres, fuel_percent=percent))
+            await db.commit()
+            html = (await owner.get('/dashboard')).text
+            assert ('low-fuel' in html) == low
+            assert ('Мало топлива' in html) == low
+
+
+@pytest.mark.asyncio
+async def test_headlights_require_recent_ignition_and_confirmed_run(owner, monkeypatch):
+    from app.models.car import EngineSession
+    from app.routers import dashboard
+    from app.services import health
+
+    await owner.post('/settings/dashboard', json={'layout': 'vehicle'})
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    monkeypatch.setattr(dashboard, 'naive_utcnow', lambda: now)
+
+    async def lit():
+        return 'class="headlights"' in (await owner.get('/dashboard')).text
+
+    async with async_session() as db:
+        snap = StarSnap(car_id=1, ts=now, engine_on=True)
+        db.add(snap)
+        await db.commit()
+        assert not await lit()
+        run = EngineSession(car_id=1, started_at=now - timedelta(hours=1), start_event=1040)
+        db.add(run)
+        await db.commit()
+        assert not await lit()
+        run.autostart_at = now - timedelta(minutes=59)
+        await db.commit()
+        assert await lit()
+        for state in (False, None):
+            snap.engine_on = state
+            await db.commit()
+            assert not await lit()
+        snap.engine_on = True
+        run.start_event, run.autostart_at = 601, None
+        await db.commit()
+        assert await lit()
+        now += timedelta(minutes=10)
+        assert not await lit()
+        snap.ts = now
+        run.ended_at = now
+        await db.commit()
+        assert not await lit()
+        run.ended_at = None
+        await health.record_error(db, "test")
+        assert not await lit()

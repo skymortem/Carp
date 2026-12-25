@@ -112,3 +112,11 @@
     .instrument-panel .card strong { font-size: 14px }
     .diagnostics.compact { grid-template-columns: minmax(0,1fr) }
 }
+
+/* Контуры оптики в координатах исходной фотографии. */
+.headlights {
+    position: absolute; top: 18%; left: 0; width: 100%; pointer-events: none;
+    fill: white; stroke: #f0fbff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 0 .45cqw white) drop-shadow(0 0 1.4cqw #a2dcff) drop-shadow(0 0 3cqw #579dff);
+}
+.headlights path { fill: none }
