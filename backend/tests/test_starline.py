@@ -64,6 +64,7 @@ async def test_connect_persists_and_manual_scheduler_share_client(owner, monkeyp
     monkeypatch.setattr(StarLineClient, 'ensure_auth', auth)
     monkeypatch.setattr(StarLineClient, 'get_device_data', device_data)
     monkeypatch.setattr(StarLineClient, 'get_obd_errors', AsyncMock(return_value=[]))
+    monkeypatch.setattr(StarLineClient, 'get_events', AsyncMock(return_value=[]))
     response = await owner.post('/starline/connect', json=dict(app_id='app', app_secret="s'\\ecret", login='owner', password='pass', device_id='device1'))
     assert response.status_code == 200, response.text
     first = datetime.fromtimestamp(1700000100, timezone.utc)

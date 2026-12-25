@@ -7,6 +7,7 @@ struct DashboardView: View {
     @Environment(\.dynamicTypeSize) var typeSize
     @State private var showCodes = false
     @State private var glow = false
+    @State private var detail: VehiclePanel?
 
     var body: some View {
         ScrollViewReader { reader in
@@ -21,11 +22,12 @@ struct DashboardView: View {
                             warnings(state == "stale", reader)
                         }
                         if data.vehicle {
-                            Vehicle(data: data, lights: (data.lightsUntil ?? .distantPast) > tick.date, glow: glow)
+                            Vehicle(data: data, now: tick.date, glow: glow) { detail = $0 }
+                                .disabled(data.carName == nil)
                         }
+                        if data.carName != nil || data.vehicle { readings(tick.date).disabled(data.carName == nil) }
                     }
                 }
-                if data.carName != nil || data.vehicle { readings }
                 if data.carName != nil {
                     Text("Диагностика").font(.strong(20)).padding(.top, 8).id("diagnostics")
                     diagnostics
@@ -33,6 +35,13 @@ struct DashboardView: View {
                     fills
                 }
             }
+            .sheet(item: $detail) { panel in
+                VehicleSheet(panel: panel, data: data)
+                    .carpTheme()
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sensoryFeedback(.success, trigger: store.successfulCollections)
             .refreshable { await store.collect() }
             .task {
                 while !Task.isCancelled {
@@ -81,17 +90,23 @@ struct DashboardView: View {
             Divider()
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 11) {
-                    security(armed, stale, now).fixedSize(horizontal: true, vertical: false)
+                    securityButton(armed, stale, now).fixedSize(horizontal: true, vertical: false)
                     Divider()
                     nearest.frame(minWidth: 133, maxWidth: .infinity, alignment: .leading)
                 }.fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 12) {
-                    security(armed, stale, now)
+                    securityButton(armed, stale, now)
                     nearest
                 }
             }
             Divider()
         }
+    }
+
+    private func securityButton(_ armed: Bool, _ stale: Bool, _ now: Date) -> some View {
+        Button { detail = .security } label: {
+            security(armed, stale, now).frame(minHeight: 44).contentShape(Rectangle())
+        }.accessibilityHint("История охраны")
     }
 
     private func security(_ armed: Bool, _ stale: Bool, _ now: Date) -> some View {
@@ -106,7 +121,10 @@ struct DashboardView: View {
     }
 
     private var nearest: some View {
-        Button { store.tab = .service } label: {
+        Button {
+            if let plan = data.servicePlans.first { detail = .service(plan) }
+            else { store.tab = .service }
+        } label: {
             VStack(alignment: .leading, spacing: 4) {
                 caption("wrench", "Ближайшее ТО →")
                 if let plan = data.servicePlans.first, let limit = plan.nearest {
@@ -114,7 +132,8 @@ struct DashboardView: View {
                     Text(plan.overdue ? "Пора" : "Через " + limit).font(.strong(13))
                         .foregroundStyle(plan.overdue ? Color.danger : plan.soon ? .warn : .ink)
                 } else {
-                    Text(data.servicePlans.isEmpty ? "Настроить план ТО" : "Недостаточно данных").font(.strong(14))
+                    Text(data.servicePlans.first?.name ?? "Настроить план ТО").font(.strong(14))
+                    if !data.servicePlans.isEmpty { Note("Нет срока") }
                 }
             }
         }
@@ -179,39 +198,46 @@ struct DashboardView: View {
         }
     }
 
-    private func metric(_ title: String, _ icon: String, _ color: Color, _ value: String,
+    private func metric(_ panel: VehiclePanel, _ color: Color, _ value: String,
                         _ note: String? = nil, tint: Color = .ink) -> some View {
-        let accent = icon == "gauge"
-        return VStack(alignment: .leading, spacing: 9) {
-            caption(icon, title, data.vehicle ? .sky : color)
-            Text(value).font(.strong(data.vehicle ? 16 : 19)).tracking(-0.45).foregroundStyle(tint)
-                .lineLimit(1).minimumScaleFactor(0.73).shadow(color: glow ? .sky : .clear, radius: 8)
-            if let note { Text(note).font(.carp(11)).foregroundStyle(tint == .warn ? Color.warn : .muted) }
-            Spacer(minLength: 0)
+        let accent = panel.icon == "gauge"
+        return Button { detail = panel } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    caption(panel.icon, panel.title, data.vehicle ? .sky : color)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.muted)
+                }
+                Text(value).readingTransition(value).font(.strong(data.vehicle ? 16 : 19)).tracking(-0.45).foregroundStyle(tint)
+                    .lineLimit(1).minimumScaleFactor(0.73).shadow(color: glow ? .sky : .clear, radius: 8)
+                if let note { Text(note).font(.carp(11)).foregroundStyle(tint == .warn ? Color.warn : .muted) }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading).padding(12)
+            .background(LinearGradient(colors: data.vehicle ? [Color(0x192b46), Color(0x111c2e)] :
+                                        accent ? [Color(0x183568), Color(0x112447)] : [.panel, .panel],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+            .clipShape(.rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint == .warn ? Color.warn.opacity(0.6) :
+                data.vehicle || accent ? Color(0x385783) : .line))
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading).padding(12)
-        .background(LinearGradient(colors: data.vehicle ? [Color(0x192b46), Color(0x111c2e)] :
-                                    accent ? [Color(0x183568), Color(0x112447)] : [.panel, .panel],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
-        .clipShape(.rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint == .warn ? Color.warn.opacity(0.6) :
-            data.vehicle || accent ? Color(0x385783) : .line))
     }
 
-    private var readings: some View {
+    private func readings(_ now: Date) -> some View {
         VStack(spacing: 10) {
             if !data.vehicle {
                 let low = data.fuel?.low == true
                 pair {
-                    metric("Пробег", "gauge", .sky, data.mileage)
-                    metric("Топливо", "fuel", low ? .warn : .good, data.fuelText, low ? "Мало топлива" : nil,
+                    metric(.mileage, .sky, data.mileage)
+                    metric(.fuel, low ? .warn : .good, data.fuelText, low ? "Мало топлива" : nil,
                            tint: low ? .warn : .ink)
                 }.fixedSize(horizontal: false, vertical: true)
             }
             pair {
-                metric("Моточасы", "timer", .warn, data.hours, data.source)
+                metric(.hours, .warn, data.hours, data.source)
                 let on = data.latest?.engineOn
-                metric("Двигатель", "power", Color(0xb296ff), on.map { $0 ? "Заведён" : "Заглушен" } ?? "—",
+                let auto = data.automaticRun && (data.lightsUntil ?? .distantPast) > now
+                metric(.engine, Color(0xb296ff), auto ? "Автозапуск" : on.map { $0 ? "Заведён" : "Заглушен" } ?? "—",
                        data.vehicle ? data.latest?.etemperature.map { "Температура \(number($0))°" } : nil,
                        tint: on == true ? .good : .ink)
             }.fixedSize(horizontal: false, vertical: true)
@@ -239,13 +265,15 @@ struct DashboardView: View {
                     Spacer(minLength: 0)
                 }
                 if data.vehicle { obd } else {
-                    Panel(inset: 13) {
-                        caption("battery-charging", "АКБ")
-                        Text(data.batteryText).font(.strong(18))
-                        if let battery = data.battery {
-                            Note(battery.low ? battery.warning : "В норме", battery.low ? .warn : .good)
-                        } else { Note("Нет данных") }
-                        Spacer(minLength: 0)
+                    Button { detail = .battery } label: {
+                        Panel(inset: 13) {
+                            caption("battery-charging", "АКБ →")
+                            Text(data.batteryText).readingTransition(data.batteryText).font(.strong(18))
+                            if let battery = data.battery {
+                                Note(battery.low ? battery.warning : "В норме", battery.low ? .warn : .good)
+                            } else { Note("Нет данных") }
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
             }.fixedSize(horizontal: false, vertical: true)
@@ -297,8 +325,13 @@ struct DashboardView: View {
             if data.servicePlans.isEmpty { Note("Добавьте операции и интервалы обслуживания, чтобы видеть здесь сроки ТО.") }
             ForEach(data.servicePlans.indices, id: \.self) { index in
                 let plan = data.servicePlans[index]
-                Text(plan.name).font(.strong(14))
-                Note((plan.soon ? "Скоро ТО · " : "") + plan.status, plan.overdue ? .danger : plan.urgent ? .warn : .muted)
+                Button { detail = .service(plan) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(plan.name + " →").font(.strong(14))
+                        Note((plan.soon ? "Скоро ТО · " : "") + plan.status,
+                             plan.overdue ? .danger : plan.urgent ? .warn : .muted)
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
                 Divider()
             }
             Button(data.servicePlans.isEmpty ? "Настроить план ТО →" : "Весь план ТО →") { store.tab = .service }

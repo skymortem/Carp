@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 
 from app.migrations import run_migrations
-from app.routers import auth, starline, dashboard, reports, service_plan, settings as settings_router
+from app.routers import auth, starline, dashboard, reports, service_plan, vehicle, settings as settings_router
 from app.services import fuel, telegram
 from app.services.scheduler import start as start_scheduler, stop as stop_scheduler
 
@@ -126,6 +126,7 @@ async def sitemap(request: Request):
 app.include_router(auth.router)
 app.include_router(starline.router)
 app.include_router(dashboard.router)
+app.include_router(vehicle.router)
 app.include_router(service_plan.router)
 app.include_router(reports.router)
 app.include_router(settings_router.router)

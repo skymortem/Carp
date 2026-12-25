@@ -15,6 +15,7 @@ from app.services.auth import get_current_user_from_cookie, maybe_user
 from app.services import enginetime, health
 from app.services.freshness import describe_freshness, naive_utcnow
 from app.services.maintenance import current_readings, format_hours, upcoming_services
+from app.services.telemetry import describe_battery, describe_fuel
 from app.templating import render
 
 router = APIRouter(tags=["pages"])
@@ -35,37 +36,6 @@ def diagnostic_status(checked, success):
     if describe_freshness(success, max(30, settings.collect_interval_minutes))["state"] == "stale":
         return "Данные устарели"
     return None
-
-
-def describe_fuel(latest):
-    """Порог относится к отображаемой единице, ёмкость бака неизвестна."""
-    if latest:
-        litres = latest["fuel_litres"]
-        percent = latest["fuel_percent"]
-        if litres is not None and 0 <= litres < float("inf"):
-            return {"value": f"{litres:g}", "unit": "л", "low": litres <= 8}
-        if percent is not None and 0 <= percent <= 100:
-            return {"value": f"{percent:g}", "unit": "%", "low": percent <= 15}
-    return None
-
-
-def describe_battery(raw_value, raw_type) -> Optional[dict]:
-    """АКБ: StarLine отдаёт либо вольты, либо проценты.
-
-    В ответах API встречается процент, помеченный как "volt" (например 66
-    при battery_type=volt), поэтому решаем по величине: в 12-вольтовой сети
-    не бывает больше ~20, всё выше — проценты.
-    """
-    if raw_value is None:
-        return None
-    try:
-        value = float(raw_value)
-    except (TypeError, ValueError):
-        return None
-
-    if str(raw_type or "").lower() == "percent" or value > 20:
-        return {"value": int(round(value)), "unit": "%", "low": value < 30, "kind": "percent"}
-    return {"value": round(value, 1), "unit": "В", "low": value < 11.8, "kind": "volt"}
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -110,6 +80,7 @@ async def dashboard_context(
     engine_source = None
     activity = None
     lights_until = None
+    run_autostart = None
     interval = max(30, settings.collect_interval_minutes)
     obd_status = start_status = "Нет данных"
 
@@ -161,6 +132,7 @@ async def dashboard_context(
             ))
             if run and (run.start_event in enginetime.ENGINE_ON or
                         (run.autostart_at and run.autostart_at <= newest.ts)):
+                run_autostart = run.autostart_at is not None and run.autostart_at <= newest.ts
                 lights_until = (newest.ts + timedelta(minutes=10)).replace(tzinfo=timezone.utc)
 
         engine_source, measured_at = (await db.execute(
@@ -201,7 +173,7 @@ async def dashboard_context(
     return dict(
         user=user, car=car, latest=latest, layout=layout,
         freshness=freshness, starline_connected=starline_connected,
-        fuel=describe_fuel(latest), lights_until=lights_until,
+        fuel=describe_fuel(latest), lights_until=lights_until, run_autostart=run_autostart,
         battery=battery, device_settings=device_settings, obd_errors=obd_errors,
         initial_motohours=getattr(car, "initial_motohours", 0) if car else 0,
         motohours_reset_at=getattr(car, "motohours_reset_at", None) if car else None,
@@ -247,7 +219,7 @@ async def dashboard_data(context: dict = Depends(dashboard_context)):
         **{key: context[key] for key in (
             "layout", "current_km", "current_mh", "fuel", "battery", "freshness",
             "service_plans", "fuel_totals", "obd_status", "start_status",
-            "engine_source", "autostart_hours", "lights_until",
+            "engine_source", "autostart_hours", "lights_until", "run_autostart",
         )},
         "car_name": car.name if car else None,
         "device_id": car.starline_device_id if car else None,

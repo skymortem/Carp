@@ -26,11 +26,14 @@ async def run():
     fake = AsyncMock()
     fake.get_user_devices.return_value = [{"device_id": "test1", "name": "Volkswagen Tiguan R"}]
     fake.get_device_data.side_effect = [
-        {"obd": {"ts": now - 86400, "mileage": 84275, "fuel_litres": 10}},
+        {"obd": {"ts": now - 86400, "mileage": 84275, "fuel_litres": 10}, "state": {"arm": 0}},
         {"obd": {"ts": now - 420, "mileage": 84320, "fuel_litres": 38},
          "activity_ts": now - 60, "state": {"arm": 1, "ign": 0, "motohrs": 84528},
          "common": {"ctemp": 19, "etemp": 62, "battery": 12.6},
          "r_start": {"temp": {"has": True, "value": -15}}},
+    ]
+    fake.get_events.return_value = [
+        {"type": 605, "timestamp": now - 1800}, {"type": 602, "timestamp": now - 900},
     ]
     fake.get_obd_errors.return_value = []
     fake.api_request.return_value = Mock(json=lambda: {"ok": True})

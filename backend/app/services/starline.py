@@ -242,11 +242,14 @@ class StarLineClient:
     async def _events_window(self, device_id: str, start: int, end: int) -> list[dict]:
         resp = await self.api_request("POST", f"/json/v2/device/{device_id}/events",
                                       json={"period_start": start, "period_end": end})
-        data = resp.json()
-        if isinstance(data, dict) and data.get("code") not in (None, 200):
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise StarLineError("Некорректный ответ журнала событий") from exc
+        if (not isinstance(data, dict) or data.get("code") not in (None, 200)
+                or not isinstance(data.get("events"), list)):
             raise StarLineError("StarLine не вернул журнал событий")
-        items = data.get("events") if isinstance(data, dict) else None
-        return [item for item in (items or []) if isinstance(item, dict)]
+        return [item for item in data["events"] if isinstance(item, dict)]
 
     # ── Получение списка устройств пользователя ────────────────────
 

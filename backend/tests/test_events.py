@@ -55,3 +55,14 @@ async def test_small_window_error_is_not_retried_in_pieces():
     with pytest.raises(StarLineError):
         await client.get_events("d1", 0, 3600)
     assert calls == [3600]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [{"code": 200}, {"events": "invalid"}, {"events": None}])
+async def test_malformed_journal_is_not_an_empty_history(payload):
+    from unittest.mock import AsyncMock
+
+    client = StarLineClient("id", "secret", "login", "password")
+    client.api_request = AsyncMock(return_value=FakeResponse(payload))
+    with pytest.raises(StarLineError):
+        await client.get_events("d1", 0, 3600)

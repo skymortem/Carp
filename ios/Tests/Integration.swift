@@ -38,8 +38,25 @@ struct Integration {
         precondition(car.obdStatus == nil && car.start?.conditions == ["по температуре -15 °C"])
         precondition(car.security(stale: false) == "Под охраной" && car.security(stale: true) == "Была включена")
         precondition(car.freshness?.status(at: .now.addingTimeInterval(86400)) == "stale")
+        let details: VehicleHistory = try await login.send("/api/vehicle/history")
+        precondition(details.samples.last?.batteryUnit == "В" && details.samples.last?.temperature == 62)
+        precondition(details.recentRuns.first?.seconds == 900 && details.sessions.first?.automatic == true)
+        precondition(details.changes.count == 1 && details.changes[0].armed && details.estimate == nil)
         let days: Series = try await login.send("/api/series?days=3650")
         precondition(days.months.map(\.value).reduce(0, +) == 45)
+        let periods = Series(points: [.init(d: "2025-12-31", distanceKm: 20), .init(d: "2026-01-01", distanceKm: 5),
+                                      .init(d: "2026-01-02", distanceKm: 12)])
+        let instant = try Date.ISO8601FormatStyle().parse("2026-01-02T00:15:00Z")
+        precondition(periods.mileagePeriods(at: instant).map { $0.1 } == [12, 37, 17, 17])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let night = VehicleHistory(since: instant.addingTimeInterval(-86400), samples: [
+            .init(at: instant.addingTimeInterval(-10800), temperature: nil, fuel: nil, battery: 14, fuelUnit: nil, batteryUnit: "В"),
+            .init(at: instant.addingTimeInterval(-3600), temperature: nil, fuel: nil, battery: 12.6, fuelUnit: nil, batteryUnit: "В"),
+            .init(at: instant, temperature: nil, fuel: nil, battery: 83, fuelUnit: nil, batteryUnit: "%"),
+            .init(at: instant, temperature: nil, fuel: nil, battery: 12.3, fuelUnit: nil, batteryUnit: "В")
+        ], sessions: [], changes: [], estimate: nil)
+        precondition(night.night(unit: "В", now: instant, calendar: calendar) == [12.6, 12.3])
         let report: FuelReport = try await login.send("/api/reports/fuel?days=365")
         precondition(report.costs.isEmpty && report.trend.isEmpty)
         let telegram: Telegram = try await login.send("/settings/telegram")
@@ -70,6 +87,7 @@ struct Integration {
         let current: Dashboard = try await login.send("/api/dashboard")
         precondition(updated[0].intervalMonths == nil && updated[0].urgent)
         precondition(current.servicePlans.first?.nearest == "680 км")
+        precondition(current.servicePlans.first?.progress?.first?.fraction == 0.932)
         try await login.change("/service-plan/delete/\(id)")
         let history: [ServiceRecord] = try await login.send("/service-plan/history")
         precondition(history.first?.planName == "Масло" && history.first?.mileageKm == 75000)

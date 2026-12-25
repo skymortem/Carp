@@ -66,7 +66,7 @@ struct Reports: View {
     }
 }
 
-private struct Plot: View {
+struct Plot: View {
     let title: String
     let summary: String
     let unit: String

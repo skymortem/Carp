@@ -192,14 +192,13 @@ async def collect_and_store(client, db, car) -> tuple[dict, dict]:
             native = snapshot["motohours_minutes"]
             if native is not None:
                 reference = await enginetime.native_reference(db, car.id, snapshot["ts"])
-            if native is None or (reference and reference.motohours_source == "events"):
-                try:
-                    first_ts = snapshot["ts"] if snapshot.get("mileage_km") is not None else None
-                    await enginetime.sync_sessions(db, client, car, first_ts=first_ts)
-                    events_ok = True
-                except StarLineError as exc:
-                    logger.info("Журнал событий недоступен: %s", exc)
-
+            # Даже с родным счётчиком журнал нужен для времени запусков и прогревов.
+            try:
+                first_ts = snapshot["ts"] if snapshot.get("mileage_km") is not None else None
+                await enginetime.sync_sessions(db, client, car, first_ts=first_ts)
+                events_ok = True
+            except StarLineError as exc:
+                logger.info("Журнал событий недоступен: %s", exc)
             snap = await save_snapshot(
                 db, car.id, snapshot, reference=reference, activity_ts=extras.get("activity_ts")
             )

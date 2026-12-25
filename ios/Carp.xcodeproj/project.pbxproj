@@ -23,7 +23,10 @@
 		AF051CE2746637F90C94F53F /* CarpManrope-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 24809E984C1EF65586E80E52 /* CarpManrope-ExtraBold.ttf */; };
 		CB81A61716BF86DEC4CF8224 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F3B294C68BEF2A5D85FD4A /* Store.swift */; };
 		CBA66493E987FE34E95D1EBD /* Vehicle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */; };
+		C4A02493E987FE34E95D1EBD /* TelemetryChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A02DEB78851FDCB71E2421 /* TelemetryChart.swift */; };
+		C4A01493E987FE34E95D1EBD /* VehicleSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A01DEB78851FDCB71E2421 /* VehicleSheet.swift */; };
 		D0C2C4727F1056549DE8EA41 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0951056BA086F19BCC75AA /* Models.swift */; };
+		C4A004727F1056549DE8EA41 /* VehicleHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A001056BA086F19BCC75AA /* VehicleHistory.swift */; };
 		D404A15DE2F218BA05E887AB /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F2277795C2357C912ADD5FB /* Design.swift */; };
 		F9C113B1CF45BE2BC868E2FA /* Manrope-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0CC8FCD89E659B28ADAD6587 /* Manrope-LICENSE.txt */; };
 		FACCB1DB542AB77B57795BDC /* tiguan.webp in Resources */ = {isa = PBXBuildFile; fileRef = DB822AA822216E49F27A9379 /* tiguan.webp */; };
@@ -34,9 +37,12 @@
 		1043C7A29408C5730C8568EE /* Lucide-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Lucide-LICENSE.txt"; sourceTree = "<group>"; };
 		1B665813117946D3E1A86071 /* Carp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Carp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D0951056BA086F19BCC75AA /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		C4A001056BA086F19BCC75AA /* VehicleHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VehicleHistory.swift; sourceTree = "<group>"; };
 		24809E984C1EF65586E80E52 /* CarpManrope-ExtraBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "CarpManrope-ExtraBold.ttf"; sourceTree = "<group>"; };
 		2C266AFE73AE86C46D925BCC /* Client.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
 		2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Vehicle.swift; sourceTree = "<group>"; };
+		C4A02DEB78851FDCB71E2421 /* TelemetryChart.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TelemetryChart.swift; sourceTree = "<group>"; };
+		C4A01DEB78851FDCB71E2421 /* VehicleSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VehicleSheet.swift; sourceTree = "<group>"; };
 		3B1E5907894219C8BF10A4DC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		59F3B294C68BEF2A5D85FD4A /* Store.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		648D5E20B763DD78FD8B4CB5 /* CarpApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarpApp.swift; sourceTree = "<group>"; };
@@ -82,6 +88,7 @@
 				2C266AFE73AE86C46D925BCC /* Client.swift */,
 				8A0DB0D3D493FBB8D83381CF /* MaintenanceForm.swift */,
 				1D0951056BA086F19BCC75AA /* Models.swift */,
+				C4A001056BA086F19BCC75AA /* VehicleHistory.swift */,
 			);
 			name = Core;
 			path = Core;
@@ -116,6 +123,8 @@
 				D6F3B35E009D1495667CB862 /* SettingsView.swift */,
 				59F3B294C68BEF2A5D85FD4A /* Store.swift */,
 				2E3AFDEB78851FDCB71E2421 /* Vehicle.swift */,
+				C4A02DEB78851FDCB71E2421 /* TelemetryChart.swift */,
+				C4A01DEB78851FDCB71E2421 /* VehicleSheet.swift */,
 				B82FF1ACC42B1B4F2A0F2E86 /* Info.plist */,
 				CF600ADFDAE4983897ABF88E /* Assets.xcassets */,
 				E181396FE6A3FE5CF5863D60 /* CarpManrope-Bold.ttf */,
@@ -212,6 +221,7 @@
 				1C4EAFFCABB48E220A2E37FA /* Client.swift in Sources */,
 				ACDD1DBC9D8FB9D712D47EE9 /* MaintenanceForm.swift in Sources */,
 				D0C2C4727F1056549DE8EA41 /* Models.swift in Sources */,
+				C4A004727F1056549DE8EA41 /* VehicleHistory.swift in Sources */,
 				97616D7925B4A36D19ACA517 /* DashboardView.swift in Sources */,
 				D404A15DE2F218BA05E887AB /* Design.swift in Sources */,
 				0DD1DE64F313E62583108272 /* Maintenance.swift in Sources */,
@@ -219,6 +229,8 @@
 				3451C90448C9EF52C348FDC1 /* SettingsView.swift in Sources */,
 				CB81A61716BF86DEC4CF8224 /* Store.swift in Sources */,
 				CBA66493E987FE34E95D1EBD /* Vehicle.swift in Sources */,
+				C4A02493E987FE34E95D1EBD /* TelemetryChart.swift in Sources */,
+				C4A01493E987FE34E95D1EBD /* VehicleSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

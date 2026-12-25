@@ -109,7 +109,7 @@ final class Client {
     func send<T: Decodable>(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> T {
         let (data, response) = try await request(path, method: method, body: body)
         guard (200...299).contains(response.statusCode) else {
-            if response.statusCode == 404 && ["/auth/registration", "/api/dashboard", "/service-plan/plans"].contains(path) {
+            if response.statusCode == 404 && ["/auth/registration", "/api/dashboard", "/api/vehicle/history", "/service-plan/plans"].contains(path) {
                 throw CarpError.message("Проверьте адрес и обновите сервер Carp до версии с поддержкой iOS.")
             }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]

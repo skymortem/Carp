@@ -55,6 +55,7 @@ final class Store {
     var registration = false
     var busy = false
     var collecting = false
+    private(set) var successfulCollections = 0
     var error: String?
     private(set) var client: Client?
     private(set) var dashboard: Dashboard?
@@ -126,7 +127,7 @@ final class Store {
         error = nil
     }
 
-    func refresh() async {
+    func refresh(afterCollection: Bool = false) async {
         guard let client, client.token != nil else { return }
         revision += 1
         let version = revision
@@ -134,6 +135,7 @@ final class Store {
             let value: Dashboard = try await client.send("/api/dashboard")
             guard self.client === client, version == revision else { return }
             dashboard = value
+            if afterCollection && !value.collectionFailed { successfulCollections += 1 }
             error = nil
             page = .account
         } catch {
@@ -154,7 +156,7 @@ final class Store {
         do { try await client.change("/starline/fetch") }
         catch { failure = error.localizedDescription }
         guard self.client === client else { return }
-        await refresh()
+        await refresh(afterCollection: failure == nil)
         if let failure, self.client === client { error = failure }
     }
 }

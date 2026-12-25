@@ -64,6 +64,11 @@ struct Dashboard: Decodable {
     let battery: Battery?
     let freshness: Freshness?
     let activityAt, lightsUntil, collectFailedAt: Date?
+    let runAutostart: Bool?
+    var automaticRun: Bool {
+        if startStatus == nil, let active = start?.active { return active }
+        return runAutostart == true
+    }
     let collectionFailed, obdChecked: Bool
     let obdStatus, startStatus: String?
     let obdErrors: [Fault]
@@ -92,6 +97,11 @@ struct Dashboard: Decodable {
 }
 
 struct ServiceStatus: Decodable {
+    struct Progress: Decodable {
+        let title, interval, label: String
+        let fraction: Double?
+    }
+    let progress: [Progress]?
     let name, status: String
     let nearest: String?
     let overdue, soon, urgent, checkCounter: Bool

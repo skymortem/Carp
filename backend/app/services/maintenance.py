@@ -26,6 +26,7 @@ def plan_status(plan, km, minutes, now=None):
     now = now or datetime.now(timezone.utc)
     labels = []
     limits = []
+    progress = []
     check_counter = False
     active = plan.last_date is not None
 
@@ -39,6 +40,7 @@ def plan_status(plan, km, minutes, now=None):
         nonlocal check_counter
         if interval is None:
             return
+        fraction = None
         if baseline is None:
             labels.append(f'{unit}: нет точки отсчета')
         elif current is None:
@@ -48,12 +50,16 @@ def plan_status(plan, km, minutes, now=None):
             check_counter = True
         else:
             left = baseline + interval * scale - current
+            fraction = min(1.0, (current - baseline) / (interval * scale)) if interval > 0 else None
             label = f'ТО требуется {reason}' if left <= 0 else f'{math.ceil(left / scale)} {unit}'
             limit(left, threshold, label)
+        progress.append(dict(title='Пробег' if scale == 1 else 'Моточасы',
+                             interval=f'{interval} {unit}', fraction=fraction, label=labels[-1]))
 
     counter(plan.interval_km, plan.last_mileage_km, km, 1000, 'км', 'по пробегу')
     counter(plan.interval_motohours, plan.last_motohours, minutes, 50 * 60, 'ч', 'по моточасам', 60)
     if plan.interval_months is not None:
+        fraction = None
         if plan.last_date is None:
             labels.append('дата: нет точки отсчета')
         else:
@@ -66,13 +72,18 @@ def plan_status(plan, km, minutes, now=None):
             seconds = (deadline - now).total_seconds()
             label = 'ТО требуется по дате' if seconds <= 0 else f'{math.ceil(seconds / 86400)} дн'
             limit(seconds, 30 * 86400, label)
+            span = (deadline - last).total_seconds()
+            if span > 0:
+                fraction = max(0, min(1, 1 - seconds / span))
+        progress.append(dict(title='Срок', interval=f'{plan.interval_months} мес.',
+                             fraction=fraction, label=labels[-1]))
     status = ', '.join(labels) or '—'
     remaining, nearest = min(limits, key=lambda item: item[0], default=(None, None))
     overdue = remaining is not None and remaining <= 0
     soon = remaining is not None and 0 < remaining <= 1
     return dict(status=status, remain=status, urgent=check_counter or soon or overdue,
                 overdue=overdue, soon=soon, active=active,
-                check_counter=check_counter, remaining_ratio=remaining, nearest=nearest)
+                check_counter=check_counter, remaining_ratio=remaining, nearest=nearest, progress=progress)
 
 
 def upcoming_services(plans, km, minutes, now=None):
